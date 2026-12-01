@@ -13,6 +13,7 @@ const buildKeyframes = (from: Record<string, any>, steps: Array<Record<string, a
 
 export interface BlurTextProps {
   text?: string;
+  as?: 'p' | 'span' | 'div';
   delay?: number;
   className?: string;
   animateBy?: 'words' | 'letters';
@@ -29,6 +30,7 @@ export interface BlurTextProps {
 
 export const BlurText: React.FC<BlurTextProps> = ({
   text = '',
+  as: Tag = 'p',
   delay = 120,
   className = '',
   animateBy = 'words',
@@ -90,38 +92,86 @@ export const BlurText: React.FC<BlurTextProps> = ({
     stepCount === 1 ? 0 : i / (stepCount - 1)
   );
 
+  const animateKeyframes = buildKeyframes(fromSnapshot, toSnapshots);
+  const words = useMemo(() => text.split(' '), [text]);
+  const totalLetters = useMemo(() => text.replace(/ /g, '').length, [text]);
+
   return (
-    <p
-      ref={ref}
+    <Tag
+      ref={ref as React.Ref<any>}
       className={className}
-      style={{ display: 'flex', flexWrap: 'wrap', margin: 0, ...style }}
+      style={{
+        display: Tag === 'span' ? 'inline-flex' : 'flex',
+        flexWrap: 'wrap',
+        margin: 0,
+        ...style,
+      }}
     >
-      {elements.map((segment, index) => {
-        const animateKeyframes = buildKeyframes(fromSnapshot, toSnapshots);
+      {animateBy === 'words'
+        ? words.map((segment, index) => {
+            const spanTransition: any = {
+              duration: totalDuration,
+              times,
+              delay: (index * delay) / 1000,
+              ease: easing,
+            };
 
-        const spanTransition: any = {
-          duration: totalDuration,
-          times,
-          delay: (index * delay) / 1000,
-          ease: easing,
-        };
-
-        return (
-          <motion.span
-            className="inline-block will-change-[transform,filter,opacity]"
-            key={index}
-            initial={fromSnapshot}
-            animate={inView ? animateKeyframes : fromSnapshot}
-            transition={spanTransition}
-            onAnimationComplete={index === elements.length - 1 ? onAnimationComplete : undefined}
-            style={{ display: 'inline-block' }}
-          >
-            {segment === ' ' ? '\u00A0' : segment}
-            {animateBy === 'words' && index < elements.length - 1 && '\u00A0'}
-          </motion.span>
-        );
-      })}
-    </p>
+            return (
+              <motion.span
+                className="inline-block will-change-[transform,opacity]"
+                key={index}
+                initial={fromSnapshot}
+                animate={inView ? animateKeyframes : fromSnapshot}
+                transition={spanTransition}
+                onAnimationComplete={
+                  index === words.length - 1 ? onAnimationComplete : undefined
+                }
+                style={{ display: 'inline-block' }}
+              >
+                {segment}
+                {index < words.length - 1 && '\u00A0'}
+              </motion.span>
+            );
+          })
+        : (() => {
+            let letterIdx = 0;
+            return words.map((word, wordIdx) => (
+              <span
+                key={wordIdx}
+                style={{
+                  display: 'inline-flex',
+                  whiteSpace: 'nowrap',
+                  marginRight: wordIdx < words.length - 1 ? '0.26em' : undefined,
+                }}
+              >
+                {word.split('').map((char, charIdx) => {
+                  const currentIdx = letterIdx++;
+                  const spanTransition: any = {
+                    duration: totalDuration,
+                    times,
+                    delay: (currentIdx * delay) / 1000,
+                    ease: easing,
+                  };
+                  return (
+                    <motion.span
+                      className="inline-block will-change-[transform,opacity]"
+                      key={`${wordIdx}-${charIdx}`}
+                      initial={fromSnapshot}
+                      animate={inView ? animateKeyframes : fromSnapshot}
+                      transition={spanTransition}
+                      onAnimationComplete={
+                        currentIdx === totalLetters - 1 ? onAnimationComplete : undefined
+                      }
+                      style={{ display: 'inline-block' }}
+                    >
+                      {char}
+                    </motion.span>
+                  );
+                })}
+              </span>
+            ));
+          })()}
+    </Tag>
   );
 };
 

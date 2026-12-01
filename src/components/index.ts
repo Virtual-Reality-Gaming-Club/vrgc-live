@@ -9,3 +9,4 @@ export { OptionWheel } from './OptionWheel';
 export { RadioDial } from './RadioDial';
 export { StaggeredMenu } from './StaggeredMenu';
 export { PageTransitionLoader } from './PageTransitionLoader';
+export { Gta6SmartTicket } from './Gta6SmartTicket';

@@ -11,6 +11,7 @@ import '@/styles/gta6.css';
 import '@/styles/code-heist.css';
 import '@/styles/ticket.css';
 import { Header, Footer, PageTransitionLoader } from '@/components';
+import { Gta6AudioProvider } from '@/context/Gta6AudioContext';
 
 export default function App({ Component, pageProps }: AppProps) {
   return (
@@ -52,6 +53,9 @@ export default function App({ Component, pageProps }: AppProps) {
         {/* Theme and Mobile Viewport */}
         <meta name="theme-color" content="#080010" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="preconnect" href="https://www.youtube.com" />
+        <link rel="preconnect" href="https://s.ytimg.com" />
+        <link rel="preconnect" href="https://i.ytimg.com" />
 
         {/* Structured Data (Schema.org Organization & Club) */}
         <script
@@ -77,7 +81,9 @@ export default function App({ Component, pageProps }: AppProps) {
       </Head>
       <PageTransitionLoader />
       <Header />
-      <Component {...pageProps} />
+      <Gta6AudioProvider>
+        <Component {...pageProps} />
+      </Gta6AudioProvider>
       <Footer />
     </>
   );

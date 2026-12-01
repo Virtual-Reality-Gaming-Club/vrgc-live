@@ -1,0 +1,1397 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   SAMVITYA 2026 × GRAND THEFT AUTO VI — VRGC VIT BHOPAL
+   1st Half: Sticky Trailer 1 874-frame slow-motion canvas with camera
+             zoom, pan & breathing + ReactBits animated story beats.
+   2nd Half: Trailer 2 playing continuously in sticky background behind
+             SamVITya event details and Google Sign-In ticket viewer.
+   Floating: Persistent bottom countdown bar (4 Dec 6:00 AM) + soundtrack.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.page {
+  --c-void: #05080f;
+  --c-abyss: #080d18;
+  --c-slate: #101727;
+  --c-ivory: #f6f0e6;
+  --c-sand: #d4cbc0;
+  --c-muted: #8b99ab;
+  --c-sunset: #f09572;
+  --c-rose: #d95d82;
+  --c-teal: #72b2c4;
+  --c-vrgc: #8b5cf6;
+  --c-line: rgba(246, 240, 230, 0.14);
+  --c-line-soft: rgba(246, 240, 230, 0.08);
+
+  --font-pricedown: 'Pricedown', 'Archivo Black', Impact, sans-serif;
+  --font-gta-display: 'GTA Long', 'Archivo Black', 'Bebas Neue', sans-serif;
+  --font-gta-ui: 'GTA Round', 'Outfit', 'Inter', sans-serif;
+  --font-gta-num: 'Bebas Neue', sans-serif;
+
+  background-color: var(--c-void);
+  color: var(--c-ivory);
+  min-height: 100vh;
+  font-family: var(--font-gta-ui);
+  position: relative;
+  overflow-x: clip;
+}
+
+.container {
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 0 clamp(1.25rem, 4.5vw, 4rem);
+}
+
+.page a:focus-visible,
+.page button:focus-visible {
+  outline: 2px solid var(--c-sunset);
+  outline-offset: 3px;
+}
+
+/* ── 1ST HALF: REFERENCE TV CUTOUT ZOOM -> CONTINUOUS TRAILER 1 HD -> TV REAPPEARS ── */
+.cinemaCanvas {
+  position: relative;
+  width: 100%;
+  background-color: var(--c-void);
+}
+
+.pinnedMediaStage {
+  position: sticky;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100svh;
+  z-index: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: #05080f;
+  isolation: isolate;
+}
+
+.tvVideoBackdrop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-origin: center center;
+  will-change: transform;
+  overflow: hidden;
+  z-index: 0;
+  background: #05080f;
+}
+
+.scrollVideo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.18) translateZ(0);
+}
+
+/* Vignette & text-legibility scrim fading in once TV expands fullscreen */
+.cinemaVignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(5, 8, 15, 0.72) 0%,
+      rgba(5, 8, 15, 0.14) 18%,
+      rgba(5, 8, 15, 0.04) 48%,
+      rgba(5, 8, 15, 0.4) 78%,
+      rgba(5, 8, 15, 0.92) 100%
+    ),
+    radial-gradient(ellipse 70% 56% at 18% 82%, rgba(5, 8, 15, 0.46) 0%, transparent 65%);
+  pointer-events: none;
+  will-change: opacity;
+}
+
+/* Transparent TV cutout frame with optimized GPU dark surround */
+.tvZoomFrame {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: center center;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+.tvHole {
+  position: relative;
+  width: min(520px, 82vw, 56vh);
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  background: transparent;
+  box-shadow: 0 0 0 115vmax #05080f;
+}
+
+.tvAmbilightRing {
+  position: absolute;
+  inset: -2px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(0, 240, 255, 0.45);
+  pointer-events: none;
+  z-index: 3;
+  will-change: opacity;
+  box-shadow:
+    -24px 0 56px rgba(255, 42, 133, 0.4),
+    24px 0 56px rgba(0, 240, 255, 0.36),
+    0 -10px 44px rgba(123, 47, 255, 0.34);
+}
+
+.tvLogoOverlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: radial-gradient(circle at center, rgba(16, 4, 34, 0.26), rgba(5, 2, 10, 0.65));
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.tvInnerCrest {
+  width: 38%;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 0 28px rgba(255, 42, 133, 0.85));
+}
+
+.tvStand {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, 90vw, 76vh);
+  height: 11px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #211433 0%, #090412 100%);
+  border-top: 1px solid rgba(0, 240, 255, 0.28);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.95),
+    0 4px 25px rgba(255, 42, 133, 0.25);
+  z-index: 2;
+  will-change: opacity;
+}
+
+.cinemaProgressRail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(246, 240, 230, 0.12);
+  z-index: 5;
+}
+
+.cinemaProgressFill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--c-sunset) 0%, var(--c-rose) 55%, var(--c-teal) 100%);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+.cinemaOverlayFlow {
+  position: relative;
+  z-index: 2;
+  margin-top: -100svh;
+}
+
+/* Opening Hero Scene (aligned upward cleanly above scroll cue and bottom countdown bar) */
+.heroScene {
+  position: relative;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(var(--nav-h, 76px) + clamp(0.45rem, 1vh, 0.85rem)) 0 clamp(9.5rem, 17.5vh, 11.4rem);
+  will-change: opacity, transform;
+}
+
+.heroTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.heroTagline {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--c-sand);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+
+.samvityaLogo {
+  height: clamp(32px, 3.8vw, 48px);
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.72));
+}
+
+.heroBottom {
+  margin-top: auto;
+  padding-top: clamp(0.4rem, 1.2vh, 0.9rem);
+}
+
+.heroComposition {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+  gap: clamp(1rem, 3.5vw, 3.5rem);
+  align-items: end;
+}
+
+.heroComposition > * {
+  min-width: 0;
+}
+
+.heroKicker {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--c-sunset);
+  margin-bottom: 0.35rem;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
+}
+
+.heroTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.22em;
+  row-gap: 0.04em;
+  font-family: var(--font-pricedown);
+  font-size: clamp(2rem, 4.5vw, 4.15rem);
+  font-weight: 400;
+  line-height: 0.92;
+  letter-spacing: 0.015em;
+  color: var(--c-ivory);
+  margin: 0;
+  overflow-wrap: break-word;
+  text-shadow:
+    0 3px 0 rgba(5, 8, 15, 0.95),
+    0 12px 38px rgba(0, 0, 0, 0.85);
+}
+
+.heroTitleWords {
+  display: inline-flex;
+  flex-wrap: wrap;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+
+.heroTitleRoman {
+  display: inline-block;
+  font-family: 'Archivo Black', 'GTA Long', Impact, sans-serif;
+  font-weight: 900;
+  font-size: 1.14em;
+  line-height: 0.86;
+  letter-spacing: -0.04em;
+  background: linear-gradient(
+    180deg,
+    #4f5bff 0%,
+    #9340ff 28%,
+    #ea3496 58%,
+    #ff7d38 82%,
+    #ffd14a 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(54, 10, 74, 0.78);
+  text-shadow: none;
+  filter:
+    drop-shadow(0 3px 0 rgba(20, 4, 34, 0.96))
+    drop-shadow(0 10px 26px rgba(234, 52, 150, 0.4));
+}
+
+.heroSubtitle {
+  font-family: var(--font-gta-display);
+  font-size: clamp(1.05rem, 1.85vw, 1.4rem);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #9dd9ea;
+  margin-top: 0.75rem;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.96);
+}
+
+.heroActionCol {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.heroCopy {
+  font-size: clamp(0.95rem, 1.15vw, 1.06rem);
+  line-height: 1.58;
+  color: var(--c-ivory);
+  margin: 0;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.92);
+}
+
+.ctaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.ctaPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 0.92rem 1.95rem;
+  border-radius: 3px;
+  background-color: var(--c-ivory);
+  color: var(--c-void);
+  border: 1px solid var(--c-ivory);
+  font-family: var(--font-gta-ui);
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
+}
+
+.ctaPrimary:hover:not(:disabled) {
+  background-color: var(--c-sunset);
+  border-color: var(--c-sunset);
+  color: var(--c-void);
+  transform: translateY(-2px);
+}
+
+.ctaPrimary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ctaGhost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.92rem 1.4rem;
+  border-radius: 3px;
+  background: rgba(5, 8, 15, 0.58);
+  color: var(--c-ivory);
+  border: 1px solid rgba(246, 240, 230, 0.34);
+  font-family: var(--font-gta-ui);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.ctaGhost:hover:not(:disabled) {
+  border-color: var(--c-sunset);
+  color: var(--c-sunset);
+  background: rgba(5, 8, 15, 0.82);
+}
+
+/* Ambient Floating Scroll Message Above Bottom Bar (non-button) */
+.scrollFloatingMsg {
+  position: fixed;
+  left: 50%;
+  bottom: 6.1rem;
+  transform: translateX(-50%);
+  z-index: 750;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.42rem 1rem;
+  border-radius: 999px;
+  background: rgba(8, 12, 24, 0.56);
+  border: 1px solid rgba(246, 240, 230, 0.16);
+  backdrop-filter: blur(8px);
+  color: var(--c-ivory);
+  font-family: var(--font-gta-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0.92;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+  animation: floatScrollCue 2.2s ease-in-out infinite;
+}
+
+.scrollFloatingMsgHidden {
+  opacity: 0;
+  transform: translateX(-50%) translateY(10px);
+}
+
+.scrollFloatingArrow {
+  color: var(--c-sunset);
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+@keyframes floatScrollCue {
+  0%, 100% {
+    transform: translateX(-50%) translateY(0);
+  }
+  50% {
+    transform: translateX(-50%) translateY(4px);
+  }
+}
+
+/* Slow-Scroll Story Beats Over Fullscreen 60fps Trailer 1 HD Video */
+.storyBeatsFlow {
+  position: relative;
+  z-index: 2;
+  scroll-margin-top: 86px;
+}
+
+.storyBeatBand {
+  min-height: 205svh;
+  display: flex;
+  align-items: center;
+  padding: clamp(5rem, 10vh, 7.5rem) 0;
+  contain: layout style;
+  background: linear-gradient(
+    90deg,
+    rgba(5, 8, 15, 0.72) 0%,
+    rgba(5, 8, 15, 0.24) 50%,
+    rgba(5, 8, 15, 0) 84%
+  );
+  scroll-margin-top: 86px;
+}
+
+.storyBeatInner {
+  max-width: 720px;
+  width: 100%;
+  min-width: 0;
+  will-change: transform, opacity;
+}
+
+.beatEyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--c-sunset);
+  margin-bottom: 0.75rem;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+}
+
+.beatHeading {
+  font-family: var(--font-pricedown);
+  font-size: clamp(2.15rem, 5.5vw, 4.65rem);
+  font-weight: 400;
+  line-height: 0.96;
+  letter-spacing: 0.01em;
+  color: var(--c-ivory);
+  margin: 0 0 1rem;
+  overflow-wrap: break-word;
+  text-shadow:
+    0 3px 0 rgba(5, 8, 15, 0.9),
+    0 12px 32px rgba(0, 0, 0, 0.88);
+}
+
+.beatBody {
+  font-size: clamp(1rem, 1.45vw, 1.22rem);
+  line-height: 1.62;
+  color: var(--c-sand);
+  max-width: 44ch;
+  margin: 0;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92);
+}
+
+/* Closing Section of 1st Half: TV Reappears & Vice Closing Elements Emerge Below It */
+.outroScene {
+  position: relative;
+  min-height: 115svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: clamp(22rem, 53svh, 30rem) 0 clamp(7.25rem, 15vh, 9.25rem);
+  z-index: 2;
+  contain: layout style;
+  will-change: opacity, transform;
+}
+
+.outroPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.38rem;
+  max-width: 740px;
+  margin: 0 auto;
+}
+
+.outroEyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--c-teal);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+}
+
+.outroTitle {
+  font-family: var(--font-pricedown);
+  font-size: clamp(1.9rem, 4vw, 3.25rem);
+  font-weight: 400;
+  line-height: 0.94;
+  letter-spacing: 0.02em;
+  color: var(--c-ivory);
+  margin: 0;
+  text-shadow:
+    0 3px 0 rgba(5, 8, 15, 0.95),
+    0 12px 34px rgba(0, 0, 0, 0.88);
+}
+
+.outroAccent {
+  background: linear-gradient(90deg, #ff8d4a 0%, #f4449c 55%, #84d6eb 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 3px 0 rgba(5, 8, 15, 0.95)) drop-shadow(0 8px 22px rgba(234, 52, 150, 0.32));
+}
+
+.outroSubtitle {
+  font-size: clamp(0.86rem, 1.1vw, 0.98rem);
+  line-height: 1.48;
+  color: var(--c-sand);
+  max-width: 50ch;
+  margin: 0.08rem 0 0.5rem;
+}
+
+/* ── REACTBITS SCROLL VELOCITY DIVIDER ── */
+.marqueeBand {
+  position: relative;
+  z-index: 3;
+  overflow: hidden;
+  padding: clamp(1.1rem, 2.2vw, 1.75rem) 0;
+  background: var(--c-abyss);
+  border-top: 1px solid rgba(139, 92, 246, 0.34);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.marqueeText {
+  font-family: var(--font-gta-display);
+  font-size: clamp(1.45rem, 3.4vw, 2.7rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(246, 240, 230, 0.28);
+}
+
+/* ── 2ND HALF: STICKY TRAILER 2 BACKGROUND PLAYING BEHIND BRIEF & TICKET ── */
+.trailerTwoStage {
+  position: relative;
+  width: 100%;
+  background: var(--c-void);
+}
+
+.trailerTwoStageBg {
+  position: sticky;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100svh;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--c-void);
+}
+
+.trailerTwoCamera {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.trailerTwoVideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.22);
+  transform-origin: center center;
+  display: block;
+}
+
+.trailerTwoScrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(5, 8, 15, 0.78) 0%,
+      rgba(5, 8, 15, 0.36) 24%,
+      rgba(5, 8, 15, 0.42) 72%,
+      rgba(5, 8, 15, 0.9) 100%
+    ),
+    radial-gradient(ellipse 75% 58% at 75% 45%, rgba(5, 8, 15, 0.22), rgba(5, 8, 15, 0.68));
+  pointer-events: none;
+}
+
+.trailerTwoContent {
+  position: relative;
+  z-index: 2;
+  margin-top: -100svh;
+}
+
+/* Event Brief Section over Trailer 2 Background */
+.briefSection {
+  position: relative;
+  padding: clamp(5rem, 10vw, 8.5rem) 0 clamp(4.5rem, 8vw, 7rem);
+  scroll-margin-top: 86px;
+}
+
+.briefGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(2.5rem, 6vw, 6rem);
+  align-items: start;
+}
+
+.briefGrid > * {
+  min-width: 0;
+}
+
+.briefBrandRow {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-bottom: 1.35rem;
+}
+
+.briefLogo {
+  height: clamp(44px, 5vw, 64px);
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.75));
+}
+
+.sectionEyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--c-sunset);
+  margin-bottom: 0.75rem;
+}
+
+.sectionHeadline {
+  font-family: var(--font-gta-display);
+  font-size: clamp(2.1rem, 5.2vw, 4.3rem);
+  font-weight: 700;
+  line-height: 0.94;
+  letter-spacing: -0.015em;
+  text-transform: uppercase;
+  color: var(--c-ivory);
+  margin: 0 0 1.1rem;
+  overflow-wrap: break-word;
+  text-shadow: 0 6px 26px rgba(0, 0, 0, 0.75);
+}
+
+.sectionLead {
+  font-size: 1.02rem;
+  line-height: 1.65;
+  color: var(--c-sand);
+  max-width: 48ch;
+  margin: 0;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+}
+
+.factsList {
+  display: flex;
+  flex-direction: column;
+  padding: 0 clamp(1.25rem, 3vw, 2rem);
+  border-radius: 6px;
+  background: rgba(5, 8, 15, 0.66);
+  border: 1px solid var(--c-line);
+  backdrop-filter: blur(10px);
+}
+
+.factRow {
+  padding: 1.35rem 0;
+  border-top: 1px solid var(--c-line-soft);
+  display: grid;
+  grid-template-columns: 145px minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: baseline;
+}
+
+.factRow:first-child {
+  border-top: none;
+}
+
+.factLabel {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+
+.factValue {
+  font-size: 1.06rem;
+  font-weight: 600;
+  color: var(--c-ivory);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.slotsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.slotItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 2px;
+  background: rgba(246, 240, 230, 0.035);
+  border: 1px solid rgba(246, 240, 230, 0.12);
+  border-top: 2px solid var(--c-sunset);
+}
+
+.slotTier {
+  font-family: var(--font-gta-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-ivory);
+  line-height: 1.05;
+}
+
+.slotDuration {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--c-sunset);
+}
+
+/* Reserved in-flow slot where the floating countdown bar docks in the 2nd half */
+.countdownDockSlot {
+  width: min(940px, 100%);
+  min-height: 84px;
+  margin: clamp(2.25rem, 4.5vw, 3.5rem) auto 0;
+  border-radius: 2px;
+  border: 1px dashed rgba(240, 149, 114, 0.24);
+  background: rgba(5, 8, 15, 0.22);
+}
+
+/* Ticket-Only Google Sign-In Section over Trailer 2 Background */
+.portalSection {
+  position: relative;
+  padding: clamp(4rem, 8vw, 7rem) 0 clamp(4.5rem, 9vw, 7.5rem);
+  border-top: 1px solid var(--c-line-soft);
+  scroll-margin-top: 86px;
+}
+
+.portalShell {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: clamp(2.5rem, 6vw, 5.5rem);
+  align-items: start;
+}
+
+.portalShell > * {
+  min-width: 0;
+}
+
+.portalSurface {
+  padding: clamp(1.5rem, 3.2vw, 2.5rem);
+  border-radius: 6px;
+  border: 1px solid var(--c-line);
+  border-top: 3px solid var(--c-sunset);
+  background: rgba(8, 13, 24, 0.82);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.58);
+}
+
+.portalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding-bottom: 1.15rem;
+  margin-bottom: 1.65rem;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.statusText {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--c-sand);
+}
+
+.statusTextSuccess {
+  color: var(--c-teal);
+}
+
+.statusTextWarm {
+  color: var(--c-sunset);
+}
+
+.statusTextWarn {
+  color: #fca5a5;
+}
+
+.portalTitle {
+  font-family: var(--font-gta-display);
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.015em;
+  text-transform: uppercase;
+  color: var(--c-ivory);
+  margin: 0 0 0.85rem;
+}
+
+.portalCopy {
+  font-size: 0.98rem;
+  line-height: 1.65;
+  color: var(--c-sand);
+  margin: 0 0 1.65rem;
+}
+
+.accountStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  padding: 0.95rem 0;
+  border-top: 1px solid var(--c-line-soft);
+  border-bottom: 1px solid var(--c-line-soft);
+  margin-bottom: 1.65rem;
+}
+
+.accountEmail {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--c-ivory);
+  word-break: break-all;
+}
+
+.subtleBtn {
+  font-family: var(--font-gta-ui);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--c-sand);
+  background: transparent;
+  border: 1px solid var(--c-line);
+  padding: 0.5rem 0.95rem;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.subtleBtn:hover {
+  color: var(--c-ivory);
+  border-color: var(--c-ivory);
+}
+
+.alertNote {
+  margin-top: 1.25rem;
+  padding: 1rem 1.15rem;
+  border-left: 2px solid var(--c-sunset);
+  background: rgba(246, 240, 230, 0.04);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--c-sand);
+}
+
+.alertError {
+  border-left-color: #f87171;
+  background: rgba(248, 113, 113, 0.1);
+  color: #fca5a5;
+}
+
+/* ── 2S HARDCUT POPUP DOOMSDAY TIMER -> SWIPE DOWN TO TIMER BLOCK ── */
+@keyframes doomsdayHardCutPop {
+  0% {
+    transform: scale3d(0.84, 0.84, 1);
+    opacity: 1;
+  }
+  58% {
+    transform: scale3d(1.03, 1.03, 1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale3d(1, 1, 1);
+    opacity: 1;
+  }
+}
+
+.doomsdayOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #04060c;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 1.15s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.28s;
+  will-change: transform, opacity;
+  cursor: pointer;
+}
+
+.doomsdayActive .doomsdayClock {
+  animation: doomsdayHardCutPop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+.doomsdayClock {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: clamp(0.5rem, 2.2vw, 1.5rem);
+  font-family: 'Pricedown', 'Archivo Black', Impact, sans-serif;
+  font-size: clamp(3.3rem, 11.5vw, 9.25rem);
+  font-weight: 400;
+  line-height: 0.9;
+  color: var(--c-ivory);
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 6px 36px rgba(0, 0, 0, 0.95);
+  transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  transition:
+    transform 1.15s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.65s ease 0.38s;
+  will-change: transform, opacity;
+}
+
+.doomsdaySep {
+  color: var(--c-sunset);
+  opacity: 0.72;
+}
+
+.doomsdayMinimizing {
+  transform: translate3d(0, 100%, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.doomsdayMinimizing .doomsdayClock {
+  transform: translate3d(0, calc(45vh - 3.6rem), 0) scale3d(0.26, 0.26, 1);
+  opacity: 0;
+}
+
+/* ── FLOATING EDITORIAL COUNTDOWN BAR (PRICEDOWN + SAMVITYA LOGO) ── */
+.floatingBarWrap {
+  position: fixed;
+  left: 50%;
+  bottom: 0.95rem;
+  transform: translate3d(-50%, 0, 0);
+  width: min(940px, calc(100vw - 1.5rem));
+  z-index: 800;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: opacity 0.5s ease;
+}
+
+.floatingBarHidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.floatingBarVisible {
+  opacity: 1;
+}
+
+.floatingBar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.75rem;
+  padding: 0.85rem 1.75rem;
+  border-radius: 2px;
+  background: rgba(7, 10, 18, 0.94);
+  border: 1px solid rgba(246, 240, 230, 0.16);
+  border-left: 3px solid var(--c-sunset);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.78);
+}
+
+.floatingBrandGroup {
+  display: flex;
+  align-items: center;
+  gap: 1.05rem;
+  min-width: 0;
+}
+
+.floatingSamvityaLogo {
+  height: 36px;
+  width: auto;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.7));
+}
+
+.floatingBrandDivider {
+  width: 1px;
+  height: 30px;
+  background: rgba(246, 240, 230, 0.16);
+  flex-shrink: 0;
+}
+
+.floatingBarMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  min-width: 0;
+}
+
+.floatingBarTitle {
+  font-family: var(--font-pricedown);
+  font-size: 1.45rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--c-ivory);
+  line-height: 0.95;
+  white-space: nowrap;
+}
+
+.floatingBarRoman {
+  display: inline-block;
+  font-family: 'Archivo Black', 'GTA Long', Impact, sans-serif;
+  font-weight: 900;
+  font-size: 1.12em;
+  line-height: 0.86;
+  letter-spacing: -0.04em;
+  margin-left: 0.1em;
+  background: linear-gradient(
+    180deg,
+    #4f5bff 0%,
+    #9340ff 28%,
+    #ea3496 58%,
+    #ff7d38 82%,
+    #ffd14a 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0.65px rgba(54, 10, 74, 0.78);
+  text-shadow: none;
+  filter: drop-shadow(0 2px 0 rgba(20, 4, 34, 0.92));
+}
+
+.floatingBarSub {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--c-sand);
+  white-space: nowrap;
+}
+
+.floatingCountdownGroup {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  flex-shrink: 0;
+}
+
+.floatingCountdown {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  flex-shrink: 0;
+}
+
+.floatingIconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 2px;
+  border: 1px solid rgba(246, 240, 230, 0.22);
+  background: rgba(246, 240, 230, 0.04);
+  color: var(--c-ivory);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.floatingIconBtn:hover {
+  border-color: var(--c-sunset);
+  background: rgba(240, 149, 114, 0.14);
+  color: var(--c-sunset);
+}
+
+.floatingIconBtnActive {
+  border-color: var(--c-sunset);
+  background: var(--c-sunset);
+  color: var(--c-void);
+}
+
+.floatingIconBtnActive:hover {
+  background: var(--c-ivory);
+  border-color: var(--c-ivory);
+  color: var(--c-void);
+}
+
+.floatingUnit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 2.65rem;
+}
+
+.floatingNum {
+  font-family: var(--font-pricedown);
+  font-size: clamp(2.1rem, 3.2vw, 2.75rem);
+  font-weight: 400;
+  line-height: 0.88;
+  color: var(--c-ivory);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 3px 0 rgba(5, 8, 15, 0.95);
+}
+
+.floatingUnitLabel {
+  margin-top: 0.28rem;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--c-sunset);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.floatingSep {
+  font-family: var(--font-pricedown);
+  font-size: 1.85rem;
+  color: rgba(246, 240, 230, 0.35);
+  line-height: 0.88;
+  padding-top: 0.05rem;
+}
+
+/* ── RESPONSIVE ── */
+@media (max-width: 1024px) {
+  .heroComposition,
+  .briefGrid,
+  .portalShell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .cinemaVignette {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(5, 8, 15, 0.88) 0%,
+        rgba(5, 8, 15, 0.42) 16%,
+        rgba(5, 8, 15, 0.1) 34%,
+        rgba(5, 8, 15, 0.58) 56%,
+        rgba(5, 8, 15, 0.92) 82%,
+        rgba(5, 8, 15, 0.98) 100%
+      );
+  }
+
+  .storyBeatBand {
+    min-height: 118svh;
+    padding: clamp(5rem, 9vh, 6.5rem) 0 clamp(4rem, 8vh, 5.5rem);
+  }
+}
+
+@media (max-width: 768px) {
+  .factRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+  }
+
+  .slotsGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .slotItem {
+    padding: 0.55rem 0.6rem;
+  }
+
+  .slotTier {
+    font-size: 0.82rem;
+  }
+
+  .floatingBarWrap {
+    width: calc(100vw - 1rem);
+    bottom: 0.55rem;
+  }
+
+  .floatingBar {
+    flex-wrap: nowrap;
+    gap: 0.75rem;
+    padding: 0.62rem 0.95rem;
+  }
+
+  .floatingBrandDivider,
+  .floatingBarMeta {
+    display: none;
+  }
+
+  .floatingSamvityaLogo {
+    height: 28px;
+  }
+
+  .floatingCountdownGroup {
+    gap: 0.55rem;
+    margin-left: auto;
+  }
+
+  .floatingCountdown {
+    gap: 0.35rem;
+  }
+
+  .floatingIconBtn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .floatingUnit {
+    min-width: 1.85rem;
+  }
+
+  .floatingNum {
+    font-size: 1.55rem;
+  }
+
+  .floatingUnitLabel {
+    font-size: 0.54rem;
+    margin-top: 0.18rem;
+  }
+
+  .floatingSep {
+    font-size: 1.35rem;
+  }
+
+  .scrollFloatingMsg {
+    bottom: 4.85rem;
+    font-size: 0.75rem;
+    backdrop-filter: none;
+    background: rgba(8, 12, 24, 0.92);
+    animation: none;
+  }
+
+  .tvAmbilightRing {
+    box-shadow: 0 0 28px rgba(255, 42, 133, 0.28);
+  }
+
+  .portalSurface {
+    backdrop-filter: none;
+    background: rgba(8, 13, 24, 0.94);
+  }
+}
+
+@media (max-width: 600px) {
+  .heroScene {
+    padding-bottom: 7.5rem;
+  }
+
+  .outroScene {
+    padding: clamp(20rem, 48svh, 26rem) 0 6.5rem;
+  }
+
+  .heroTitle {
+    font-size: clamp(1.85rem, 9.2vw, 2.55rem);
+  }
+
+  .ctaRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ctaPrimary,
+  .ctaGhost {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trailerTwoCamera {
+    transform: none !important;
+  }
+
+  .scrollFloatingMsg {
+    animation: none;
+  }
+
+  .ctaPrimary,
+  .ctaGhost {
+    transition: none;
+  }
+}
+
+@media print {
+  .cinemaCanvas,
+  .marqueeBand,
+  .trailerTwoStageBg,
+  .briefSection,
+  .floatingBarWrap,
+  .scrollFloatingMsg,
+  .portalHeader,
+  .accountStrip,
+  .portalShell > div:first-child,
+  .noPrint {
+    display: none !important;
+  }
+
+  .trailerTwoContent,
+  .portalSection,
+  .portalSurface {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .portalShell {
+    display: block !important;
+  }
+}
