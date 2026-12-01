@@ -25,11 +25,11 @@ export const ScrollFloat: React.FC<ScrollFloatProps> = ({
   scrollContainerRef,
   containerClassName = '',
   textClassName = '',
-  animationDuration = 0.8,
+  animationDuration = 0.35,
   ease = 'power3.out',
   scrollStart = 'top 92%',
   scrollEnd = 'bottom 8%',
-  stagger = 0.02,
+  stagger = 0.008,
   as: Component = 'h2',
   style,
 }) => {
@@ -37,16 +37,23 @@ export const ScrollFloat: React.FC<ScrollFloatProps> = ({
 
   const splitText = useMemo(() => {
     if (typeof children !== 'string') return children;
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
     const words = children.split(' ');
     return words.map((word, wordIndex) => (
       <React.Fragment key={wordIndex}>
-        <span style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>
-          {word.split('').map((char, charIndex) => (
-            <span className="char" key={charIndex}>
-              {char}
-            </span>
-          ))}
-        </span>
+        {isMobile ? (
+          <span className="char" style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>
+            {word}
+          </span>
+        ) : (
+          <span style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>
+            {word.split('').map((char, charIndex) => (
+              <span className="char" key={charIndex}>
+                {char}
+              </span>
+            ))}
+          </span>
+        )}
         {wordIndex < words.length - 1 ? ' ' : ''}
       </React.Fragment>
     ));
@@ -68,14 +75,14 @@ export const ScrollFloat: React.FC<ScrollFloatProps> = ({
         charElements,
         {
           opacity: 0,
-          y: 35,
-          filter: 'blur(6px)',
-          willChange: 'transform, opacity, filter',
+          y: 22,
+          force3D: true,
+          willChange: 'transform, opacity',
         },
         {
           opacity: 1,
           y: 0,
-          filter: 'blur(0px)',
+          force3D: true,
           duration: animationDuration,
           ease: ease,
           stagger: stagger,

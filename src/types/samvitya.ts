@@ -1,9 +1,21 @@
+export type TicketCharacterEdition = 'jason' | 'lucia' | 'duo';
+
 export interface SamvityaPassHolder {
   email: string;
   name: string;
   regNumber: string;
+  gender?: string;
   vtopTransactionId?: string;
-  passType: 'SAMVITYA_FEST_PASS' | 'VIP_ALL_ACCESS';
+  passType?: string;
+  slotNumber?: string;
+  slotDate?: string;
+  slotTime?: string;
+  slotType?: string;
+  ps5Allotted?: string;
+  partnerName?: string;
+  partnerRegNumber?: string;
+  partnerEmail?: string;
+  characterTheme?: TicketCharacterEdition;
 }
 
 export interface GeneratedGtaTicket {
@@ -11,31 +23,48 @@ export interface GeneratedGtaTicket {
   userEmail: string;
   userName: string;
   regNumber: string;
-  vtopTransactionId: string;
+  gender?: string;
+  vtopTransactionId?: string;
   eventTitle: string;
-  venue: string;
+  venue?: string;
   issuedAt: string;
-  slotTime: string;
-  category: string;
-  qrPayload: string;
-  verificationCode: string;
+  slotNumber?: string;
+  slotDate?: string;
+  slotTime?: string;
+  slotType?: string;
+  category?: string;
+  ps5Allotted?: string;
+  partnerName?: string;
+  partnerRegNumber?: string;
+  partnerEmail?: string;
+  characterTheme?: TicketCharacterEdition;
+  qrPayload?: string;
+  verificationCode?: string;
 }
 
-// Sample mock buyers list for offline testing
-export const MOCK_SAMVITYA_BUYERS: SamvityaPassHolder[] = [
-  {
-    email: 'mock.student1@vitbhopal.ac.in',
-    name: 'Player One',
-    regNumber: '24BCE00001',
-    vtopTransactionId: 'VTOP-SMV-00001',
-    passType: 'SAMVITYA_FEST_PASS',
-  },
-  {
-    email: 'mock.student2@vitbhopal.ac.in',
-    name: 'Player Two',
-    regNumber: '24BCE00002',
-    vtopTransactionId: 'VTOP-SMV-00002',
-    passType: 'VIP_ALL_ACCESS',
-  },
-];
+export interface Gta6SessionSlot {
+  id: string;
+  label: string;
+  timeRange?: string;
+  venue?: string;
+  isOpen?: boolean;
+}
+
+export interface Gta6EventMeta {
+  eventDate?: string;
+  eventTime?: string;
+  venue?: string;
+  eligibilityNote?: string;
+  passLimitNote?: string;
+  status?: string;
+}
+
+export type PassStatusResult =
+  | { status: 'issued'; ticket: GeneratedGtaTicket }
+  | { status: 'eligible'; passHolder: SamvityaPassHolder }
+  | { status: 'not_found' }
+  | { status: 'unavailable'; error: string };
+
+// Retained only for explicit reference; not used as a production fallback
+export const MOCK_SAMVITYA_BUYERS: SamvityaPassHolder[] = [];
 

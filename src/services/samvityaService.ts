@@ -3,20 +3,40 @@ import {
   query,
   where,
   getDocs,
-  doc,
-  setDoc,
-  serverTimestamp,
 } from 'firebase/firestore';
-import { signInWithPopup } from 'firebase/auth';
+import { signInWithPopup, signOut } from 'firebase/auth';
 import { formDb, formAuth, googleProvider } from '@/utils/firebase/client';
-import { SamvityaPassHolder, GeneratedGtaTicket, MOCK_SAMVITYA_BUYERS } from '@/types/samvitya';
+import {
+  GeneratedGtaTicket,
+  Gta6SessionSlot,
+  Gta6EventMeta,
+  PassStatusResult,
+  TicketCharacterEdition,
+} from '@/types/samvitya';
 
-// Collection on vrgc-form where VTOP verified pass holders & generated GTA 6 entry tickets reside
+function pickString(data: Record<string, unknown>, keys: string[]): string | undefined {
+  for (const key of keys) {
+    const val = data[key];
+    if (typeof val === 'string' && val.trim()) return val.trim();
+    if (typeof val === 'number') return String(val);
+  }
+  return undefined;
+}
+
+function parseEdition(val: unknown): TicketCharacterEdition | undefined {
+  if (typeof val !== 'string') return undefined;
+  const clean = val.trim().toLowerCase();
+  if (clean === 'jason' || clean === 'lucia' || clean === 'duo') return clean;
+  return undefined;
+}
+
 export const SAMVITYA_BUYERS_COLLECTION = 'samvitya_passholders';
 export const GTA6_TICKETS_COLLECTION = 'gta6_event_tickets';
+export const GTA6_SESSIONS_COLLECTION = 'gta6_sessions';
+export const EVENTS_COLLECTION = 'events';
 
 /**
- * Triggers Google Sign-In with popup using the user's official VIT Bhopal email.
+ * Triggers Firebase Google Sign-In popup on vrgc-form.
  */
 export async function signInWithOfficialGoogleEmail(): Promise<{
   userEmail: string;
@@ -24,121 +44,187 @@ export async function signInWithOfficialGoogleEmail(): Promise<{
 }> {
   const result = await signInWithPopup(formAuth, googleProvider);
   const user = result.user;
-  if (!user.email) {
-    throw new Error('No email found in Google account.');
+  if (!user.email || !user.emailVerified) {
+    throw new Error('A verified Google account email is required.');
   }
 
   return {
     userEmail: user.email.toLowerCase(),
-    displayName: user.displayName || 'Participant',
+    displayName: user.displayName || 'Student',
   };
 }
 
 /**
- * Verifies if the email or registration number has a valid VTOP Samvitya pass.
- * Checks vrgc-form Firestore first; falls back gracefully to whitelisted mock buyers for testing/offline.
+ * Signs out the current Firebase Auth session on vrgc-form.
  */
-export async function verifySamvityaBuyer(
-  identifier: string
-): Promise<{ verified: boolean; passHolder?: SamvityaPassHolder; error?: string }> {
-  const cleanId = identifier.trim().toLowerCase();
+export async function signOutSamvityaSession(): Promise<void> {
+  await signOut(formAuth);
+}
+
+/**
+ * Loads confirmed event metadata from the live `events` collection if present.
+ * Returns null when not yet published so the UI never displays fabricated dates or venues.
+ */
+export async function fetchGta6EventMeta(): Promise<Gta6EventMeta | null> {
+  try {
+    const eventsRef = collection(formDb, EVENTS_COLLECTION);
+    const q = query(eventsRef, where('registrationLink', '==', '/events/gta6'));
+    const snap = await getDocs(q);
+    if (snap.empty) return null;
+
+    const data = snap.docs[0].data();
+    const clean = (val: unknown): string | undefined =>
+      typeof val === 'string' && val.trim() && val.trim().toUpperCase() !== 'TBA'
+        ? val.trim()
+        : undefined;
+
+    return {
+      eventDate: clean(data?.eventDate),
+      eventTime: clean(data?.eventTime),
+      venue: clean(data?.venue),
+      eligibilityNote: clean(data?.eligibilityNote),
+      passLimitNote: clean(data?.passLimitNote),
+      status: clean(data?.status),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Loads published GTA VI playing session slots from `gta6_sessions` if configured.
+ * Returns an empty array if no backend session schedule is published yet.
+ */
+export async function fetchGta6Sessions(): Promise<Gta6SessionSlot[]> {
+  try {
+    const sessionsRef = collection(formDb, GTA6_SESSIONS_COLLECTION);
+    const snap = await getDocs(sessionsRef);
+    const slots: Gta6SessionSlot[] = [];
+
+    snap.forEach((docSnap) => {
+      const d = docSnap.data();
+      if (d?.isOpen === false) return;
+      if (typeof d?.label === 'string' && d.label.trim()) {
+        slots.push({
+          id: docSnap.id,
+          label: d.label.trim(),
+          timeRange: typeof d.timeRange === 'string' ? d.timeRange.trim() : undefined,
+          venue: typeof d.venue === 'string' ? d.venue.trim() : undefined,
+          isOpen: d.isOpen !== false,
+        });
+      }
+    });
+
+    return slots;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Checks Firestore (`gta6_event_tickets` and `samvitya_passholders`) for the signed-in user.
+ * Never falls back to mock records or local-only fake states.
+ */
+export async function checkUserPassStatus(userEmail: string): Promise<PassStatusResult> {
+  const cleanEmail = userEmail.trim().toLowerCase();
+  const activeUser = formAuth.currentUser;
+  if (
+    !cleanEmail ||
+    !activeUser?.email ||
+    !activeUser.emailVerified ||
+    activeUser.email.toLowerCase() !== cleanEmail
+  ) {
+    return { status: 'not_found' };
+  }
 
   try {
-    const buyersRef = collection(formDb, SAMVITYA_BUYERS_COLLECTION);
-    
-    // Check by email
-    const emailQuery = query(buyersRef, where('email', '==', cleanId));
-    let snapshot = await getDocs(emailQuery);
+    // 1. Check if a pass has already been issued in Firestore
+    const ticketsRef = collection(formDb, GTA6_TICKETS_COLLECTION);
+    const ticketQuery = query(ticketsRef, where('userEmail', '==', cleanEmail));
+    const ticketSnap = await getDocs(ticketQuery);
 
-    // If not found by email, check by regNumber (uppercase)
-    if (snapshot.empty) {
-      const regQuery = query(buyersRef, where('regNumber', '==', cleanId.toUpperCase()));
-      snapshot = await getDocs(regQuery);
+    if (!ticketSnap.empty) {
+      const docSnap = ticketSnap.docs[0];
+      const data = docSnap.data() as Record<string, unknown>;
+      const partnerObj =
+        data.partner && typeof data.partner === 'object'
+          ? (data.partner as Record<string, unknown>)
+          : {};
+      const issuedRaw = data.issuedAt as { toDate?: () => Date } | string | undefined;
+      const ticket: GeneratedGtaTicket = {
+        ticketId: pickString(data, ['ticketId']) || docSnap.id,
+        userEmail: pickString(data, ['userEmail', 'email']) || cleanEmail,
+        userName: pickString(data, ['userName', 'name']) || 'Student',
+        regNumber: pickString(data, ['regNumber', 'regNo']) || '',
+        gender: pickString(data, ['gender', 'customerGender']),
+        vtopTransactionId: pickString(data, ['vtopTransactionId']),
+        eventTitle: pickString(data, ['eventTitle']) || 'GTA VI — SamVITya 2026',
+        venue: pickString(data, ['venue', 'location']),
+        issuedAt:
+          typeof issuedRaw === 'object' && issuedRaw?.toDate
+            ? issuedRaw.toDate().toISOString()
+            : typeof issuedRaw === 'string'
+            ? issuedRaw
+            : new Date().toISOString(),
+        slotNumber: pickString(data, ['slotNumber', 'slotNo']),
+        slotDate: pickString(data, ['slotDate', 'date']),
+        slotTime: pickString(data, ['slotTime', 'timeSlot', 'timing']),
+        slotType: pickString(data, ['slotType', 'passType', 'category']),
+        category: pickString(data, ['category', 'passType', 'slotType']),
+        ps5Allotted: pickString(data, ['ps5Allotted', 'ps5Station', 'ps5', 'consoleId']),
+        partnerName:
+          pickString(data, ['partnerName']) || pickString(partnerObj, ['name', 'userName']),
+        partnerRegNumber:
+          pickString(data, ['partnerRegNumber', 'partnerRegNo']) ||
+          pickString(partnerObj, ['regNumber', 'regNo']),
+        partnerEmail:
+          pickString(data, ['partnerEmail']) || pickString(partnerObj, ['email', 'userEmail']),
+        characterTheme: parseEdition(data.characterTheme),
+        qrPayload: pickString(data, ['qrPayload']),
+        verificationCode: pickString(data, ['verificationCode']),
+      };
+      return { status: 'issued', ticket };
     }
 
-    if (!snapshot.empty) {
-      const docData = snapshot.docs[0].data();
+    // 2. Check if the user has a verified passholder entry in Firestore
+    const buyersRef = collection(formDb, SAMVITYA_BUYERS_COLLECTION);
+    const buyerQuery = query(buyersRef, where('email', '==', cleanEmail));
+    const buyerSnap = await getDocs(buyerQuery);
+
+    if (!buyerSnap.empty) {
+      const docData = buyerSnap.docs[0].data() as Record<string, unknown>;
+      const partnerObj =
+        docData.partner && typeof docData.partner === 'object'
+          ? (docData.partner as Record<string, unknown>)
+          : {};
       return {
-        verified: true,
+        status: 'eligible',
         passHolder: {
-          email: docData.email || cleanId,
-          name: docData.name || 'Participant',
-          regNumber: docData.regNumber || '',
-          vtopTransactionId: docData.vtopTransactionId || 'VTOP-VERIFIED',
-          passType: docData.passType || 'SAMVITYA_FEST_PASS',
+          email: pickString(docData, ['email', 'userEmail']) || cleanEmail,
+          name: pickString(docData, ['name', 'userName']) || 'Student',
+          regNumber: pickString(docData, ['regNumber', 'regNo']) || '',
+          gender: pickString(docData, ['gender', 'customerGender']),
+          vtopTransactionId: pickString(docData, ['vtopTransactionId']),
+          passType: pickString(docData, ['passType', 'slotType', 'category']),
+          slotNumber: pickString(docData, ['slotNumber', 'slotNo']),
+          slotDate: pickString(docData, ['slotDate', 'date']),
+          slotTime: pickString(docData, ['slotTime', 'timeSlot', 'timing']),
+          slotType: pickString(docData, ['slotType', 'passType', 'category']),
+          ps5Allotted: pickString(docData, ['ps5Allotted', 'ps5Station', 'ps5', 'consoleId']),
+          partnerName:
+            pickString(docData, ['partnerName']) || pickString(partnerObj, ['name', 'userName']),
+          partnerRegNumber:
+            pickString(docData, ['partnerRegNumber', 'partnerRegNo']) ||
+            pickString(partnerObj, ['regNumber', 'regNo']),
+          partnerEmail:
+            pickString(docData, ['partnerEmail']) || pickString(partnerObj, ['email', 'userEmail']),
+          characterTheme: parseEdition(docData.characterTheme),
         },
       };
     }
-  } catch (err) {
-    console.warn('VRGC Form Firestore lookup warning, checking fallback whitelist:', err);
+
+    return { status: 'not_found' };
+  } catch {
+    return { status: 'unavailable', error: 'Unable to reach the pass verification service.' };
   }
-
-  // Fallback verification check against verified mock pool
-  const foundMock = MOCK_SAMVITYA_BUYERS.find(
-    (b) =>
-      b.email.toLowerCase() === cleanId ||
-      b.regNumber.toLowerCase() === cleanId
-  );
-
-  if (foundMock) {
-    return {
-      verified: true,
-      passHolder: foundMock,
-    };
-  }
-
-  return {
-    verified: false,
-    error: 'No Samvitya VTOP ticket record found for this email / registration number.',
-  };
-}
-
-/**
- * Stores the generated GTA VI venue ticket to vrgc-form database and returns ticket details.
- */
-export async function issueGta6Ticket(
-  passHolder: SamvityaPassHolder,
-  category: string,
-  preferredSlot: string
-): Promise<GeneratedGtaTicket> {
-  const ticketId = `GTA6-${Math.random().toString(36).substring(2, 7).toUpperCase()}-${Date.now().toString().slice(-4)}`;
-  const verificationCode = `VCPD-${Math.floor(100000 + Math.random() * 900000)}`;
-
-  const ticketData: GeneratedGtaTicket = {
-    ticketId,
-    userEmail: passHolder.email,
-    userName: passHolder.name,
-    regNumber: passHolder.regNumber,
-    vtopTransactionId: passHolder.vtopTransactionId || 'VTOP-SAMVITYA-PASS',
-    eventTitle: 'GTA VI: VICE CITY CAMPUS SHOWDOWN (SAMVITYA 2026)',
-    venue: 'Central Auditorium & Spatial Lab (Lab 304)',
-    issuedAt: new Date().toISOString(),
-    slotTime: preferredSlot || '17:00 IST - Evening Session',
-    category: category || 'The Port Gellhorn Heist Run',
-    qrPayload: JSON.stringify({
-      tId: ticketId,
-      usr: passHolder.regNumber,
-      ev: 'GTA6_SAMVITYA',
-      auth: verificationCode,
-    }),
-    verificationCode,
-  };
-
-  try {
-    const ticketDocRef = doc(formDb, GTA6_TICKETS_COLLECTION, ticketId);
-    await setDoc(ticketDocRef, {
-      ...ticketData,
-      createdAt: serverTimestamp(),
-      verifiedAtVenue: false,
-    });
-  } catch (err) {
-    console.warn('Could not persist ticket to vrgc-form Firestore directly, returning local ticket:', err);
-  }
-
-  // Also save to localStorage for offline access / re-entry
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(`vrgc_gta6_ticket_${passHolder.regNumber}`, JSON.stringify(ticketData));
-  }
-
-  return ticketData;
 }

@@ -1,0 +1,1269 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   SAMVITYA 2026 × GTA VI SMART TICKET
+   - Canva Vice City Front + Authentic Boarding-Pass Back (Oversized QR)
+   - District / Ixigo-inspired Sleeve Slide-Out + 3D Pop & Flip Reveal + Sheen
+   - 2-Page A4 Print Layout (Page 1: Front, Page 2: Back)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.smartTicketRoot {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+}
+
+.topBarRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid rgba(246, 240, 230, 0.14);
+}
+
+.editionCluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.editionPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.34rem 0.78rem;
+  border-radius: 2px;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: rgba(240, 149, 114, 0.14);
+  border: 1px solid rgba(240, 149, 114, 0.42);
+  color: #f6f0e6;
+}
+
+.ps5Pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.34rem 0.72rem;
+  border-radius: 2px;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: rgba(114, 178, 224, 0.16);
+  border: 1px solid rgba(114, 178, 224, 0.48);
+  color: #9ae4ff;
+}
+
+.toolbarActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.controlBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  padding: 0.46rem 0.85rem;
+  border-radius: 2px;
+  border: 1px solid rgba(246, 240, 230, 0.24);
+  background: rgba(12, 16, 28, 0.78);
+  color: #f6f0e6;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.controlBtn:hover {
+  border-color: #f09572;
+  color: #f09572;
+}
+
+.controlBtnActive {
+  border-color: #f09572;
+  background: #f09572;
+  color: #05080f;
+}
+
+.controlBtnActive:hover {
+  color: #05080f;
+}
+
+.soloEditionPicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 2px;
+  background: rgba(246, 240, 230, 0.04);
+  border: 1px solid rgba(246, 240, 230, 0.12);
+}
+
+.pickerLabel {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #d4cbc0;
+}
+
+.pickerBtns {
+  display: inline-flex;
+  gap: 0.4rem;
+}
+
+/* ── KEYNOTE TRAILERS × VRGC DECK REVEAL × DISTRICT SLEEVE STAGE ── */
+.stageWrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.95rem;
+  padding: clamp(1rem, 2.8vw, 1.75rem) 0.5rem 1.25rem;
+  perspective: 1900px;
+  perspective-origin: 50% 42%;
+  overflow-x: clip;
+  border-radius: 6px;
+}
+
+.stageChamber {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  perspective: 1900px;
+  perspective-origin: 50% 42%;
+}
+
+.skipRevealBtn {
+  flex-shrink: 0;
+  padding: 0.28rem 0.58rem;
+  border-radius: 2px;
+  border: 1px solid rgba(246, 240, 230, 0.24);
+  background: rgba(246, 240, 230, 0.06);
+  color: #d4cbc0;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.skipRevealBtn:hover {
+  border-color: #f09572;
+  color: #f09572;
+}
+
+.revealMotionWrap {
+  position: relative;
+  z-index: 5;
+  width: min(415px, 100%);
+  transform-style: preserve-3d;
+}
+
+.tiltRig {
+  width: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.16s ease-out;
+  will-change: transform;
+}
+
+.cardFlipper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 840 / 1560;
+  transform-style: preserve-3d;
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+  user-select: none;
+}
+
+.cardFlipped {
+  transform: rotateY(180deg);
+}
+
+.cardFace {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow:
+    0 34px 72px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(255, 255, 255, 0.14);
+  background: #080912;
+}
+
+.cardFrontFace {
+  transform: rotateY(0deg);
+}
+
+/* Authentic Printed Boarding-Pass Collector Back (Canva sunset + warm archival paper stock) */
+.cardBackFace {
+  transform: rotateY(180deg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(180deg, #fcf4eb 0%, #fae7d7 68%, #f6c9aa 100%);
+  color: #110b19;
+}
+
+.cardArtImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+/* Subtle cursor glare on desktop mouse hover */
+.holoCursorGlare {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 260px at var(--mx, 50%) var(--my, 35%),
+    rgba(255, 255, 255, 0.18) 0%,
+    transparent 74%
+  );
+  mix-blend-mode: screen;
+}
+
+@media (hover: none), (max-width: 768px) {
+  .holoCursorGlare {
+    display: none;
+  }
+}
+
+/* Front QR Replacement Square matching Canva top-right QR box */
+.frontQrSlot {
+  position: absolute;
+  top: 3.9%;
+  left: 59.4%;
+  width: 25.2%;
+  aspect-ratio: 1;
+  z-index: 4;
+  background: #faf7ff;
+  border-radius: 5px;
+  padding: 3.5%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(10, 4, 24, 0.25);
+}
+
+.frontQrImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* Top Check-In Date & Time matching Canva header fonts and cyan sky gradient */
+.frontCheckInOverride {
+  position: absolute;
+  top: 26.5%;
+  right: 1.4%;
+  width: 36.5%;
+  z-index: 4;
+  padding: 0.34rem 0.58rem 0.44rem 1.35rem;
+  border-radius: 0 6px 6px 0;
+  background: linear-gradient(
+    90deg,
+    rgba(72, 194, 238, 0) 0%,
+    rgba(78, 198, 240, 0.96) 17%,
+    rgba(102, 216, 246, 0.99) 100%
+  );
+  color: #080912;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.04rem;
+}
+
+.checkInKicker {
+  font-family: var(--font-gta-ui, 'GTA Round', sans-serif);
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.82;
+}
+
+.checkInDate {
+  font-family: 'Archivo Black', var(--font-gta-display, sans-serif);
+  font-size: clamp(0.84rem, 2.2vw, 1.02rem);
+  font-weight: 900;
+  line-height: 1.02;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.checkInTimeRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  margin-top: 0.08rem;
+}
+
+.checkInTime {
+  font-family: var(--font-gta-ui, 'GTA Round', sans-serif);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #080912;
+}
+
+.checkInPs5Tag {
+  padding: 0.1rem 0.32rem;
+  border-radius: 2px;
+  background: #080912;
+  color: #ffffff;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.54rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+/* Front Lower Sunset Telemetry Overlay replacing placeholder date/barcode */
+.frontTelemetryDeck {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: 58.2%;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.38rem;
+  padding: 1.65rem 0.95rem 0.95rem;
+  background: linear-gradient(
+    180deg,
+    rgba(235, 118, 152, 0) 0%,
+    #e9768e 8%,
+    #f69268 42%,
+    #ffb872 100%
+  );
+  color: #0d0816;
+}
+
+.frontHeaderBand {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-top: 1.5px solid rgba(13, 8, 22, 0.35);
+  border-bottom: 1.5px solid rgba(13, 8, 22, 0.35);
+  padding: 0.28rem 0;
+}
+
+.frontWelcome {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.frontLabTag {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.frontDataGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 0.32rem 0.55rem;
+}
+
+.dataCell {
+  min-width: 0;
+}
+
+.dataCellFull {
+  grid-column: 1 / -1;
+}
+
+.dataLabel {
+  display: block;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(13, 8, 22, 0.72);
+}
+
+.dataVal {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #0d0816;
+  line-height: 1.18;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frontSlotBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.42rem 0.62rem;
+  border-radius: 5px;
+  background: rgba(11, 8, 20, 0.92);
+  color: #f6f0e6;
+}
+
+.slotBannerLeft {
+  min-width: 0;
+}
+
+.slotBannerLabel {
+  display: block;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.52rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f09572;
+}
+
+.slotBannerTime {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slotBannerPs5 {
+  flex-shrink: 0;
+  padding: 0.24rem 0.48rem;
+  border-radius: 3px;
+  background: linear-gradient(135deg, #4f5bff 0%, #ea3496 60%, #ff8b3d 100%);
+  color: #ffffff;
+  font-family: 'Archivo Black', Impact, sans-serif;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.partnerStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.3rem 0.58rem;
+  border-radius: 4px;
+  background: rgba(13, 8, 22, 0.12);
+  border: 1px solid rgba(13, 8, 22, 0.25);
+}
+
+.frontBarcodeStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.34rem 0.55rem;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #0b0912;
+}
+
+.barcodeBars {
+  flex: 1;
+  height: 22px;
+  background: repeating-linear-gradient(
+    90deg,
+    #0b0912 0,
+    #0b0912 2px,
+    transparent 2px,
+    transparent 4px,
+    #0b0912 4px,
+    #0b0912 5px,
+    transparent 5px,
+    transparent 8px,
+    #0b0912 8px,
+    #0b0912 11px,
+    transparent 11px,
+    transparent 13px
+  );
+}
+
+.barcodeId {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+/* ── AUTHENTIC PRINT-STYLE BACK FACE (SUNSET RIBBON + ARCHIVAL PAPER + BIGGER QR) ── */
+.backSunsetHeader {
+  padding: 1.05rem 1.15rem 0.9rem;
+  background: linear-gradient(135deg, #8b3dff 0%, #dd3c98 52%, #ff874d 100%);
+  color: #ffffff;
+  border-bottom: 2px solid #120b1a;
+}
+
+.backHeaderTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.backBrandTitle {
+  font-family: 'Pricedown', 'Archivo Black', Impact, sans-serif;
+  font-size: 1.4rem;
+  line-height: 0.92;
+  color: #ffffff;
+  text-shadow: 0 2px 0 rgba(18, 11, 26, 0.55);
+}
+
+.backBrandRoman {
+  font-family: 'Archivo Black', Impact, sans-serif;
+  font-weight: 900;
+  color: #ffd966;
+}
+
+.backBayBadge {
+  padding: 0.24rem 0.55rem;
+  border-radius: 3px;
+  background: #120b1a;
+  color: #ffffff;
+  font-family: 'Archivo Black', Impact, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.backSubHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.45rem;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.backPaperBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0.9rem 1.15rem 0.95rem;
+}
+
+.backQrStage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0;
+}
+
+.backQrCropBox {
+  position: relative;
+  width: clamp(190px, 56%, 236px);
+  aspect-ratio: 1;
+  padding: 10px;
+  background: #ffffff;
+  border: 2px solid #120b1a;
+  border-radius: 6px;
+}
+
+.backQrImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.backQrCaption {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #120b1a;
+  text-align: center;
+}
+
+.backPerforationLine {
+  position: relative;
+  border-top: 2px dashed rgba(18, 11, 26, 0.28);
+  margin: 0.35rem 0;
+}
+
+.backLedgerTable {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1.5px solid #120b1a;
+  border-bottom: 1.5px solid #120b1a;
+}
+
+.backLedgerCell {
+  padding: 0.38rem 0.2rem;
+  border-bottom: 1px solid rgba(18, 11, 26, 0.15);
+  min-width: 0;
+}
+
+.backLedgerFull {
+  grid-column: 1 / -1;
+}
+
+.backLedgerCellLastRow {
+  border-bottom: none;
+}
+
+.backLabel {
+  display: block;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.5rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(18, 11, 26, 0.65);
+}
+
+.backVal {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #120b1a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backBottomStub {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-top: 0.35rem;
+}
+
+.backRulesLine {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.52rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(18, 11, 26, 0.78);
+  text-align: center;
+}
+
+.flipHintCaption {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #d4cbc0;
+  text-align: center;
+}
+
+/* ── PRINT NOTICE & ACTION BAR ── */
+.printActionSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 1rem 1.15rem;
+  border-radius: 4px;
+  background: rgba(246, 240, 230, 0.04);
+  border: 1px solid rgba(246, 240, 230, 0.14);
+  border-left: 3px solid #f09572;
+}
+
+.printNoticeText {
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #d4cbc0;
+  margin: 0;
+}
+
+.printNoticeStrong {
+  color: #f6f0e6;
+  font-weight: 700;
+}
+
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.btnPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.85rem 1.6rem;
+  border-radius: 3px;
+  background: #f6f0e6;
+  color: #05080f;
+  border: 1px solid #f6f0e6;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.btnPrimary:hover {
+  background: #f09572;
+  border-color: #f09572;
+}
+
+.btnSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.85rem 1.45rem;
+  border-radius: 3px;
+  background: transparent;
+  color: #f6f0e6;
+  border: 1px solid rgba(246, 240, 230, 0.28);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.btnSecondary:hover {
+  border-color: #f09572;
+  color: #f09572;
+}
+
+@media (max-width: 480px) {
+  .frontCheckInOverride {
+    top: 26.8%;
+    width: 42%;
+    padding: 0.22rem 0.42rem 0.28rem 0.9rem;
+  }
+
+  .checkInKicker {
+    font-size: 0.46rem;
+    white-space: nowrap;
+  }
+
+  .checkInDate {
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  .checkInTimeRow {
+    gap: 0.22rem;
+  }
+
+  .checkInTime,
+  .checkInPs5Tag {
+    font-size: 0.5rem;
+    white-space: nowrap;
+  }
+
+  .frontTelemetryDeck {
+    top: 55%;
+    gap: 0.24rem;
+    padding: 1.15rem 0.72rem 0.72rem;
+  }
+
+  .frontHeaderBand {
+    padding: 0.18rem 0;
+  }
+
+  .frontWelcome,
+  .frontLabTag {
+    font-size: 0.46rem;
+  }
+
+  .dataLabel {
+    font-size: 0.44rem;
+  }
+
+  .dataVal {
+    font-size: 0.66rem;
+  }
+
+  .frontSlotBanner {
+    padding: 0.28rem 0.46rem;
+  }
+
+  .slotBannerLabel {
+    font-size: 0.44rem;
+  }
+
+  .slotBannerTime {
+    font-size: 0.6rem;
+  }
+
+  .slotBannerPs5 {
+    font-size: 0.56rem;
+    padding: 0.16rem 0.36rem;
+  }
+
+  .partnerStrip {
+    padding: 0.22rem 0.45rem;
+  }
+
+  .frontBarcodeStrip {
+    padding: 0.22rem 0.42rem;
+  }
+
+  .barcodeBars {
+    height: 14px;
+  }
+
+  .barcodeId {
+    font-size: 0.52rem;
+  }
+
+  .backSunsetHeader {
+    padding: 0.75rem 0.85rem 0.65rem;
+  }
+
+  .backBrandTitle {
+    font-size: 1.12rem;
+  }
+
+  .backPaperBody {
+    padding: 0.65rem 0.85rem 0.7rem;
+  }
+
+  .backQrCropBox {
+    width: 52%;
+    padding: 7px;
+  }
+
+  .backVal {
+    font-size: 0.64rem;
+  }
+}
+
+/* ── HIDDEN ON-SCREEN 2-PAGE PRINT CONTAINER (PAGE 1: FRONT, PAGE 2: BACK) ── */
+.printOnlyDeck {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  .noPrint {
+    display: none !important;
+  }
+
+  .printOnlyDeck {
+    display: block !important;
+    width: 100%;
+    color: #000000;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .printSheetPage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 262mm;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .printSheetPageLast {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .printCardFrame {
+    position: relative;
+    width: 122mm;
+    height: 226mm;
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1.5px solid #120b1a;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .printBackFrame {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: linear-gradient(180deg, #fcf4eb 0%, #fae7d7 68%, #f6c9aa 100%) !important;
+    color: #120b1a !important;
+  }
+
+  .printPageFooter {
+    margin-top: 6mm;
+    font-family: monospace;
+    font-size: 9.5pt;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #222222;
+    text-transform: uppercase;
+  }
+}
+
+/* Local PNG prep followed by a seven-card selection shuffle. */
+.stageWrap {
+  gap: 0.55rem;
+  padding: clamp(0.8rem, 2.5vw, 1.4rem) 0.5rem 1rem;
+  perspective: 1200px;
+}
+
+.stageChamber {
+  min-height: 0;
+  overflow: visible;
+}
+
+.revealPanel {
+  position: relative;
+  z-index: 6;
+  width: min(720px, 100%);
+  min-height: 700px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.35rem;
+  padding: clamp(1rem, 2.5vw, 2rem) 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.revealStatus {
+  display: inline-flex;
+  align-items: center;
+  color: #e9e2d8;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.prepareCard {
+  width: min(350px, 82vw);
+  aspect-ratio: 840 / 1560;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.15rem;
+  border: 1px solid rgba(246, 240, 230, 0.22);
+  border-radius: 16px;
+  background: linear-gradient(155deg, #202636, #10131d 62%, #271923);
+  color: #d4cbc0;
+  font: 700 0.68rem var(--font-mono, monospace);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
+}
+
+.prepareSpinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid rgba(246, 240, 230, 0.2);
+  border-top-color: #f09572;
+  border-radius: 50%;
+  animation: passSpinner 0.8s linear infinite;
+}
+
+@keyframes passSpinner {
+  to { transform: rotate(360deg); }
+}
+
+.deckStage {
+  position: relative;
+  width: min(350px, 82vw);
+  aspect-ratio: 840 / 1560;
+  transform-style: preserve-3d;
+  perspective: 1400px;
+  animation: deckShuffle 4.7s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.deckCard {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-style: preserve-3d;
+  background: transparent;
+  border: none;
+  opacity: 1;
+  transform: translate3d(var(--card-offset), var(--card-offset), var(--card-depth));
+}
+
+.deckCard img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 16px;
+  border: 1px solid rgba(242, 230, 211, 0.44);
+  background: #0b0f1c;
+  box-shadow: 0 22px 44px rgba(0, 0, 0, 0.62);
+  opacity: 1;
+}
+
+.deckPassPair {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: passFacesTurn 4.7s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.deckPassPair img {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+.deckPassPair img + img {
+  transform: rotateY(180deg);
+}
+
+.deckSelected .deckPassPair {
+  animation: passFacesSettle 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.deckChosen {
+  z-index: 12;
+  transform: translateZ(14px);
+}
+
+.deckChosen img {
+  box-shadow: 0 28px 56px rgba(0, 0, 0, 0.7), 0 0 0 1.5px rgba(245, 202, 158, 0.68);
+}
+
+.deckStage:not(.deckSelected) .deckCard:nth-child(1):not(.deckChosen) { animation: cardShuffleOne 4.7s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.deckStage:not(.deckSelected) .deckCard:nth-child(2):not(.deckChosen) { animation: cardShuffleTwo 4.7s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.deckStage:not(.deckSelected) .deckCard:nth-child(3):not(.deckChosen) { animation: cardShuffleThree 4.7s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.deckStage:not(.deckSelected) .deckCard:nth-child(4):not(.deckChosen) { animation: cardShuffleFour 4.7s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.deckStage:not(.deckSelected) .deckCard:nth-child(5):not(.deckChosen) { animation: cardShuffleFour 4.7s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.deckStage:not(.deckSelected) .deckCard:nth-child(6):not(.deckChosen) { animation: cardShuffleFive 4.7s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.deckStage:not(.deckSelected) .deckCard:nth-child(7):not(.deckChosen) { animation: cardShuffleSix 4.7s cubic-bezier(0.4, 0, 0.2, 1) both; }
+
+.deckSelected .deckCard:not(.deckChosen) {
+  opacity: 1;
+  transform: translate3d(calc(var(--card-offset) * 1.4), 12px, -24px) scale(0.92);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.deckSelected .deckChosen {
+  animation: chosenPass 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes deckShuffle {
+  0% { transform: translateY(18px) scale(0.94); opacity: 0; }
+  14%, 100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes cardShuffleOne {
+  0% { transform: translate3d(var(--card-offset), var(--card-offset), var(--card-depth)); }
+  28% { transform: translate3d(-138px, -26px, -36px) rotate(-11deg); }
+  62% { transform: translate3d(96px, 16px, -28px) rotate(8deg); }
+  86%, 100% { transform: translate3d(-112px, -10px, -24px) rotate(-9deg); }
+}
+@keyframes cardShuffleTwo {
+  0% { transform: translate3d(var(--card-offset), var(--card-offset), var(--card-depth)); }
+  26% { transform: translate3d(134px, -16px, -30px) rotate(10deg); }
+  61% { transform: translate3d(-94px, 24px, -24px) rotate(-8deg); }
+  86%, 100% { transform: translate3d(108px, 12px, -20px) rotate(9deg); }
+}
+@keyframes cardShuffleThree {
+  0% { transform: translate3d(var(--card-offset), var(--card-offset), var(--card-depth)); }
+  30% { transform: translate3d(-110px, 28px, -18px) rotate(-9deg); }
+  63% { transform: translate3d(140px, -22px, -28px) rotate(11deg); }
+  86%, 100% { transform: translate3d(-126px, 14px, -16px) rotate(-10deg); }
+}
+@keyframes cardShuffleFour {
+  0% { transform: translate3d(var(--card-offset), var(--card-offset), var(--card-depth)); }
+  27% { transform: translate3d(144px, 22px, -24px) rotate(11deg); }
+  62% { transform: translate3d(-108px, -20px, -20px) rotate(-9deg); }
+  86%, 100% { transform: translate3d(118px, -12px, -18px) rotate(9deg); }
+}
+@keyframes cardShuffleFive {
+  0% { transform: translate3d(var(--card-offset), var(--card-offset), var(--card-depth)); }
+  29% { transform: translate3d(-148px, -14px, -42px) rotate(-12deg); }
+  62% { transform: translate3d(112px, 26px, -32px) rotate(9deg); }
+  86%, 100% { transform: translate3d(-122px, -16px, -30px) rotate(-9deg); }
+}
+@keyframes cardShuffleSix {
+  0% { transform: translate3d(var(--card-offset), var(--card-offset), var(--card-depth)); }
+  26% { transform: translate3d(128px, -28px, -38px) rotate(10deg); }
+  64% { transform: translate3d(-144px, 16px, -36px) rotate(-11deg); }
+  86%, 100% { transform: translate3d(126px, 10px, -28px) rotate(9deg); }
+}
+@keyframes chosenPass {
+  from { transform: translate3d(0, 0, 14px) scale(0.97); }
+  to { transform: translate3d(0, -10px, 32px) scale(1.055); }
+}
+@keyframes passFacesTurn {
+  0%, 32% { transform: rotateY(0); }
+  58% { transform: rotateY(180deg); }
+  84%, 100% { transform: rotateY(360deg); }
+}
+@keyframes passFacesSettle {
+  from { transform: rotateY(0) scale(0.96); }
+  to { transform: rotateY(0) scale(1.025); }
+}
+
+.ticketAwaitingReveal {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ticketRevealed {
+  animation: ticketSettle 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ticketSettle {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.skipRevealBtn {
+  padding: 0.3rem 0.68rem;
+  border: 1px solid rgba(246, 240, 230, 0.22);
+  border-radius: 2px;
+  background: transparent;
+  color: #d4cbc0;
+  font: 700 0.58rem var(--font-mono, monospace);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+@media (max-width: 520px) {
+  .revealPanel { min-height: 520px; padding: 0.5rem 0; }
+  .prepareCard { width: min(260px, 74vw); }
+  .deckStage { width: min(260px, 74vw); }
+  .cardFace, .deckCard img { box-shadow: 0 12px 24px rgba(0, 0, 0, 0.52); }
+  .stageWrap { overflow: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prepareSpinner { animation: none; }
+  .deckStage { animation-duration: 0.45s !important; }
+  .deckStage:not(.deckSelected) .deckCard:nth-child(1):not(.deckChosen) {
+    animation: reducedShuffleOne 2.1s cubic-bezier(0.4, 0, 0.2, 1) both !important;
+  }
+  .deckStage:not(.deckSelected) .deckCard:nth-child(2):not(.deckChosen) {
+    animation: reducedShuffleTwo 2.1s cubic-bezier(0.4, 0, 0.2, 1) both !important;
+  }
+  .deckStage:not(.deckSelected) .deckCard:nth-child(3):not(.deckChosen) {
+    animation: reducedShuffleThree 2.1s cubic-bezier(0.4, 0, 0.2, 1) both !important;
+  }
+  .deckStage:not(.deckSelected) .deckCard:nth-child(4):not(.deckChosen) {
+    animation: reducedShuffleFour 2.1s cubic-bezier(0.4, 0, 0.2, 1) both !important;
+  }
+  .deckStage:not(.deckSelected) .deckCard:nth-child(5):not(.deckChosen) {
+    animation: reducedShuffleFour 2.1s cubic-bezier(0.4, 0, 0.2, 1) both !important;
+  }
+  .deckStage:not(.deckSelected) .deckCard:nth-child(6):not(.deckChosen) {
+    animation: reducedShuffleFive 2.1s cubic-bezier(0.4, 0, 0.2, 1) both !important;
+  }
+  .deckStage:not(.deckSelected) .deckCard:nth-child(7):not(.deckChosen) {
+    animation: reducedShuffleSix 2.1s cubic-bezier(0.4, 0, 0.2, 1) both !important;
+  }
+  .deckPassPair {
+    animation: passFacesReduced 2.1s cubic-bezier(0.4, 0, 0.2, 1) both !important;
+  }
+  .deckSelected .deckPassPair {
+    animation: passFacesSettle 0.65s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  }
+  .deckSelected .deckChosen {
+    animation: chosenPass 0.65s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  }
+  .ticketRevealed { animation-duration: 0.55s !important; }
+
+  @keyframes reducedShuffleOne {
+    0% { transform: translate3d(var(--card-offset), var(--card-offset), var(--card-depth)); }
+    38% { transform: translate3d(-96px, -14px, -24px) rotate(-8deg); }
+    70% { transform: translate3d(72px, 10px, -18px) rotate(6deg); }
+    100% { transform: translate3d(-80px, -8px, -16px) rotate(-6deg); }
+  }
+  @keyframes reducedShuffleTwo {
+    0% { transform: translate3d(var(--card-offset), var(--card-offset), var(--card-depth)); }
+    38% { transform: translate3d(92px, -10px, -22px) rotate(8deg); }
+    70% { transform: translate3d(-72px, 12px, -16px) rotate(-6deg); }
+    100% { transform: translate3d(78px, 8px, -14px) rotate(6deg); }
+  }
+  @keyframes reducedShuffleThree {
+    0% { transform: translate3d(var(--card-offset), var(--card-offset), var(--card-depth)); }
+    38% { transform: translate3d(-76px, 16px, -14px) rotate(-6deg); }
+    70% { transform: translate3d(96px, -12px, -20px) rotate(8deg); }
+    100% { transform: translate3d(-84px, 10px, -12px) rotate(-7deg); }
+  }
+  @keyframes reducedShuffleFour {
+    0% { transform: translate3d(var(--card-offset), var(--card-offset), var(--card-depth)); }
+    38% { transform: translate3d(98px, 14px, -18px) rotate(8deg); }
+    70% { transform: translate3d(-78px, -12px, -16px) rotate(-6deg); }
+    100% { transform: translate3d(84px, -10px, -12px) rotate(6deg); }
+  }
+  @keyframes reducedShuffleFive {
+    0% { transform: translate3d(var(--card-offset), var(--card-offset), var(--card-depth)); }
+    38% { transform: translate3d(-104px, -10px, -28px) rotate(-9deg); }
+    70% { transform: translate3d(82px, 14px, -22px) rotate(7deg); }
+    100% { transform: translate3d(-86px, -8px, -20px) rotate(-7deg); }
+  }
+  @keyframes reducedShuffleSix {
+    0% { transform: translate3d(var(--card-offset), var(--card-offset), var(--card-depth)); }
+    38% { transform: translate3d(86px, -16px, -26px) rotate(7deg); }
+    70% { transform: translate3d(-98px, 10px, -24px) rotate(-8deg); }
+    100% { transform: translate3d(88px, 8px, -18px) rotate(7deg); }
+  }
+  @keyframes passFacesReduced {
+    0%, 42% { transform: rotateY(0); }
+    68% { transform: rotateY(180deg); }
+    100% { transform: rotateY(360deg); }
+  }
+}

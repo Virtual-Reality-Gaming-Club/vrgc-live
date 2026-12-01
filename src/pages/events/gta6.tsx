@@ -1,1137 +1,1536 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
-import { SamvityaPassHolder, GeneratedGtaTicket } from '@/types/samvitya';
-import { verifySamvityaBuyer, issueGta6Ticket, signInWithOfficialGoogleEmail } from '@/services/samvityaService';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
+import { motion } from 'motion/react';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { BlurText, Gta6SmartTicket, ScrollFloat, ScrollVelocity } from '@/components';
+import { formAuth } from '@/utils/firebase/client';
+import { GTA6_CAMPAIGN_CONFIG } from '@/config/gta6Campaign';
+import { useGta6Audio } from '@/context/Gta6AudioContext';
+import {
+  checkUserPassStatus,
+  fetchGta6EventMeta,
+  signInWithOfficialGoogleEmail,
+  signOutSamvityaSession,
+} from '@/services/samvityaService';
+import { Gta6EventMeta, PassStatusResult } from '@/types/samvitya';
+import { deriveDisplayTicket } from '@/utils/gta6Ticket';
+import styles from '@/styles/Gta6Event.module.css';
+
+if (typeof window !== 'undefined') {
+  gsap.registerPlugin(ScrollTrigger);
+}
+
+type CountdownPhase = 'unset' | 'counting' | 'live' | 'ended';
+
+interface CountdownSnapshot {
+  phase: CountdownPhase;
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+}
+
+const UNSET_COUNTDOWN: CountdownSnapshot = {
+  phase: 'unset',
+  days: 0,
+  hours: 0,
+  minutes: 0,
+  seconds: 0,
+};
+
+function smoothstep(edge0: number, edge1: number, value: number): number {
+  const t = Math.max(0, Math.min(1, (value - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function computeCountdown(startIso: string | null, endIso: string | null): CountdownSnapshot {
+  if (!startIso) return UNSET_COUNTDOWN;
+
+  const startMs = Date.parse(startIso);
+  if (Number.isNaN(startMs)) return UNSET_COUNTDOWN;
+
+  const nowMs = Date.now();
+  const diff = startMs - nowMs;
+
+  if (diff > 0) {
+    return {
+      phase: 'counting',
+      days: Math.floor(diff / (1000 * 60 * 60 * 24)),
+      hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
+      minutes: Math.floor((diff / (1000 * 60)) % 60),
+      seconds: Math.floor((diff / 1000) % 60),
+    };
+  }
+
+  if (endIso) {
+    const endMs = Date.parse(endIso);
+    if (!Number.isNaN(endMs) && nowMs >= endMs) {
+      return { phase: 'ended', days: 0, hours: 0, minutes: 0, seconds: 0 };
+    }
+  }
+
+  return { phase: 'live', days: 0, hours: 0, minutes: 0, seconds: 0 };
+}
+
+function formatConfirmedDate(dateStr?: string): string {
+  if (!dateStr) return '4 Dec 2026';
+  const parsed = new Date(dateStr);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  }
+  return dateStr;
+}
+
+/**
+ * Dynamic multi-phase camera dolly zoom, pan, and subtle roll across Trailer 1 frames.
+ */
+function computeCameraRig(
+  progress: number
+): { zoom: number; panX: number; panY: number; rotate: number } {
+  const p = Math.max(0, Math.min(1, progress));
+
+  let zoom = 1.04;
+  let panX = 0;
+  let panY = 0;
+  let rotate = 0;
+
+  if (p < 0.25) {
+    const t = p / 0.25;
+    zoom = 1.04 + t * 0.13;
+    panX = -t * 2.4;
+    panY = -t * 1.3;
+    rotate = -t * 0.4;
+  } else if (p < 0.55) {
+    const t = (p - 0.25) / 0.3;
+    zoom = 1.17 - Math.sin(t * Math.PI) * 0.08;
+    panX = -2.4 + t * 4.8;
+    panY = -1.3 + t * 2.6;
+    rotate = -0.4 + t * 0.8;
+  } else if (p < 0.82) {
+    const t = (p - 0.55) / 0.27;
+    zoom = 1.17 + t * 0.05;
+    panX = 2.4 - t * 3.4;
+    panY = 1.3 - t * 2.0;
+    rotate = 0.4 - t * 0.6;
+  } else {
+    const t = (p - 0.82) / 0.18;
+    zoom = 1.22 - t * 0.18;
+    panX = -1.0 * (1 - t);
+    panY = -0.7 * (1 - t);
+    rotate = -0.2 * (1 - t);
+  }
+
+  return { zoom, panX, panY, rotate };
+}
 
 export default function GTA6EventPage() {
-  const [scrollY, setScrollY] = useState(0);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [isLowPowerMode, setIsLowPowerMode] = useState(false);
+  const [hasScrolled, setHasScrolled] = useState(false);
 
-  // Track scroll position for interactive Vice City parallax & sunset lighting shifts
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const handleScroll = () => {
-      setScrollY(window.scrollY);
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+  // Opening sequence: Rockstar splash -> hardcut popup 2s Doomsday timer -> swipe down to bar
+  const [introPhase, setIntroPhase] = useState<'splash' | 'doomsday' | 'minimizing' | 'done'>(
+    'splash'
+  );
+  const introPhaseRef = useRef<'splash' | 'doomsday' | 'minimizing' | 'done'>('splash');
+  introPhaseRef.current = introPhase;
+
+  const cinemaCanvasRef = useRef<HTMLDivElement | null>(null);
+  const pinnedStageRef = useRef<HTMLDivElement | null>(null);
+  const tvVideoPlaneRef = useRef<HTMLDivElement | null>(null);
+  const trailerOneVideoRef = useRef<HTMLVideoElement | null>(null);
+  const tvZoomFrameRef = useRef<HTMLDivElement | null>(null);
+  const tvHoleRef = useRef<HTMLDivElement | null>(null);
+  const tvAmbilightRef = useRef<HTMLDivElement | null>(null);
+  const tvStandRef = useRef<HTMLDivElement | null>(null);
+  const tvVignetteRef = useRef<HTMLDivElement | null>(null);
+  const tvInnerCrestRef = useRef<HTMLDivElement | null>(null);
+  const heroFadeRef = useRef<HTMLDivElement | null>(null);
+  const heroTopFadeRef = useRef<HTMLDivElement | null>(null);
+  const outroFadeRef = useRef<HTMLDivElement | null>(null);
+  const heroTitleRef = useRef<HTMLHeadingElement | null>(null);
+  const progressFillRef = useRef<HTMLDivElement | null>(null);
+  const storyBeatsRef = useRef<HTMLElement | null>(null);
+  const beat1Ref = useRef<HTMLDivElement | null>(null);
+  const beat2Ref = useRef<HTMLDivElement | null>(null);
+  const beat3Ref = useRef<HTMLDivElement | null>(null);
+  const beat4Ref = useRef<HTMLDivElement | null>(null);
+
+  // Second half: sticky Trailer 2 background behind brief & ticket portal
+  const trailerTwoStageRef = useRef<HTMLDivElement | null>(null);
+  const trailerTwoCameraRef = useRef<HTMLDivElement | null>(null);
+  const trailerTwoVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  const dockSlotRef = useRef<HTMLDivElement | null>(null);
+  const floatingBarWrapRef = useRef<HTMLElement | null>(null);
+  const portalSectionRef = useRef<HTMLElement | null>(null);
+
+  // GPU TV-cutout zoom & damped camera motion refs (video plays natively via autoPlay/loop)
+  const stageSizeRef = useRef({ vw: 1280, vh: 800, holeW: 528 });
+  const targetProgressRef = useRef(0);
+  const smoothProgressRef = useRef(0);
+  const smoothOpenBlendRef = useRef(0);
+  const smoothZoomRef = useRef(1);
+  const smoothPanXRef = useRef(0);
+  const smoothPanYRef = useRef(0);
+  const smoothRotateRef = useRef(0);
+
+  // Persistent YouTube Music playlist audio shared across /events/gta6 and /events/gta6/ticket
+  const { isMusicPlaying, toggleMusic: handleToggleMusic } = useGta6Audio();
+
+  // SSR-safe countdown (ticks to Dec 4, 2026 6:00 AM IST on client)
+  const [countdown, setCountdown] = useState<CountdownSnapshot>(UNSET_COUNTDOWN);
+
+  // Google Sign-In & ticket viewer state
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [authActionLoading, setAuthActionLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
+
+  const [eventMeta, setEventMeta] = useState<Gta6EventMeta | null>(null);
+  const [passChecking, setPassChecking] = useState(false);
+  const [passStatus, setPassStatus] = useState<PassStatusResult | null>(null);
+
+  // Opening sequence: splash -> hardcut popup 2s Doomsday timer -> swipe down into timer block
+  const advanceFromSplash = useCallback(() => {
+    setIntroPhase((prev) => (prev === 'splash' ? 'doomsday' : prev));
   }, []);
 
-  // Countdown timer to Samvitya GTA 6 Event
-  const [timeLeft, setTimeLeft] = useState({
-    days: 0,
-    hours: 0,
-    minutes: 0,
-    seconds: 0,
-  });
+  const minimizeDoomsday = useCallback(() => {
+    setIntroPhase((prev) => (prev === 'doomsday' ? 'minimizing' : prev));
+  }, []);
 
-  const [isMuted, setIsMuted] = useState(false);
-  const [showSplash, setShowSplash] = useState(true);
-  const [isFadingSplash, setIsFadingSplash] = useState(false);
-  const playerRef = useRef<any>(null);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
 
-  const dismissSplash = () => {
-    setIsFadingSplash(true);
-    if (playerRef.current) {
-      try {
-        if (typeof playerRef.current.unMute === 'function') {
-          playerRef.current.unMute();
-          playerRef.current.setVolume(100);
-        }
-        if (typeof playerRef.current.playVideo === 'function') {
-          playerRef.current.playVideo();
-        }
-        setIsMuted(false);
-      } catch {}
+    if (introPhase === 'splash') {
+      const splashTimer = window.setTimeout(() => {
+        advanceFromSplash();
+      }, 2200);
+      return () => window.clearTimeout(splashTimer);
     }
-    setTimeout(() => {
-      setShowSplash(false);
-    }, 700);
-  };
 
-  // Authentic Rockstar Games Logo reveal duration: 2.6s, then cleanly fades into GTA 6 page
+    if (introPhase === 'doomsday') {
+      const doomsdayTimer = window.setTimeout(() => {
+        minimizeDoomsday();
+      }, 2000);
+      return () => window.clearTimeout(doomsdayTimer);
+    }
+
+    if (introPhase === 'minimizing') {
+      const doneTimer = window.setTimeout(() => {
+        setIntroPhase('done');
+      }, 1150);
+      return () => window.clearTimeout(doneTimer);
+    }
+  }, [introPhase, advanceFromSplash, minimizeDoomsday]);
+
   useEffect(() => {
-    const timer = setTimeout(() => {
-      dismissSplash();
-    }, 2600);
-    return () => clearTimeout(timer);
+    if (typeof window === 'undefined' || introPhase === 'done') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+        if (introPhase === 'splash') advanceFromSplash();
+        else if (introPhase === 'doomsday') minimizeDoomsday();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [introPhase, advanceFromSplash, minimizeDoomsday]);
+
+  // 1. Respect prefers-reduced-motion & adapt animations for mobile / low-end devices
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const motionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncPreferences = () => {
+      setPrefersReducedMotion(motionMq.matches);
+      const nav = navigator as Navigator & { connection?: { saveData?: boolean }; hardwareConcurrency?: number };
+      const lowCores = typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency <= 4;
+      const saveData = Boolean(nav.connection?.saveData);
+      setIsLowPowerMode(motionMq.matches || window.innerWidth <= 768 || lowCores || saveData);
+    };
+    syncPreferences();
+    motionMq.addEventListener('change', syncPreferences);
+    window.addEventListener('resize', syncPreferences);
+    return () => {
+      motionMq.removeEventListener('change', syncPreferences);
+      window.removeEventListener('resize', syncPreferences);
+    };
   }, []);
 
-  // Initialize and loop video precisely between 20s (0:20) and 86s (1:26) with sound autostart
+  // 2. Continuous Trailer 3 HD playback + On-Demand Auto-Sleeping TV Cutout Zoom -> Fullscreen -> TV Reappears
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    let loopInterval: NodeJS.Timeout | null = null;
+    let destroyed = false;
+    let rafId = 0;
 
-    const onYouTubeIframeAPIReady = () => {
-      if (!(window as any).YT || !(window as any).YT.Player) return;
+    const syncStageDimensions = () => {
+      const stageEl = pinnedStageRef.current;
+      const vw = stageEl?.clientWidth || window.innerWidth || 1280;
+      const vh = stageEl?.clientHeight || window.innerHeight || 800;
+      const holeW = tvHoleRef.current?.offsetWidth || Math.min(520, vw * 0.82, vh * 0.56);
+      stageSizeRef.current = { vw, vh, holeW };
 
-      playerRef.current = new (window as any).YT.Player('gta6-yt-bg-player', {
-        videoId: '3JUboYgqIxc',
-        playerVars: {
-          autoplay: 1,
-          mute: 0,
-          start: 20,
-          end: 86,
-          controls: 0,
-          showinfo: 0,
-          modestbranding: 1,
-          disablekb: 1,
-          rel: 0,
-          playsinline: 1,
-          enablejsapi: 1,
-        },
-        events: {
-          onReady: (event: any) => {
-            try {
-              event.target.unMute();
-              event.target.setVolume(100);
-            } catch {}
-            event.target.seekTo(20, true);
-            const playPromise = event.target.playVideo();
+      if (tvVideoPlaneRef.current) {
+        const baseW = Math.max(vw, vh * (16 / 9));
+        const baseH = baseW * (9 / 16);
+        tvVideoPlaneRef.current.style.width = `${Math.ceil(baseW)}px`;
+        tvVideoPlaneRef.current.style.height = `${Math.ceil(baseH)}px`;
+      }
+    };
 
-            // If browser blocks unmuted playback, immediately fallback to muted and unmute on any gesture
-            setTimeout(() => {
-              try {
-                if (event.target.isMuted && event.target.isMuted()) {
-                  setIsMuted(true);
-                } else {
-                  setIsMuted(false);
-                }
-              } catch {}
-            }, 500);
+    const applyStageVisuals = (p: number, openBlend: number) => {
+      const { vw, vh, holeW } = stageSizeRef.current;
+      const isCompact = vw < 768;
 
-            // Interval to enforce strict 0:20 - 1:26 boundary
-            loopInterval = setInterval(() => {
-              if (playerRef.current && typeof playerRef.current.getCurrentTime === 'function') {
-                const currentTime = playerRef.current.getCurrentTime();
-                if (currentTime >= 86 || currentTime < 19.5) {
-                  playerRef.current.seekTo(20, true);
-                  playerRef.current.playVideo();
-                }
-              }
-            }, 300);
+      const baseW = Math.max(vw, vh * (16 / 9));
+      const tvOffsetVh = isCompact ? -15.5 : -13.5;
+      const currentOffsetVh = (1 - openBlend) * tvOffsetVh;
+      const tvScale = 1 + openBlend * 4.6;
+
+      if (tvZoomFrameRef.current) {
+        if (tvScale >= 3.6) {
+          tvZoomFrameRef.current.style.opacity = '0';
+          tvZoomFrameRef.current.style.visibility = 'hidden';
+        } else {
+          tvZoomFrameRef.current.style.visibility = 'visible';
+          tvZoomFrameRef.current.style.opacity = '1';
+          tvZoomFrameRef.current.style.transform = `translate3d(0, ${currentOffsetVh.toFixed(
+            2
+          )}svh, 0) scale(${tvScale.toFixed(4)})`;
+        }
+      }
+
+      if (tvAmbilightRef.current) {
+        tvAmbilightRef.current.style.opacity = Math.max(0, 1 - openBlend * 2.2).toFixed(3);
+      }
+      if (tvStandRef.current) {
+        tvStandRef.current.style.opacity = Math.max(0, 1 - openBlend * 1.5).toFixed(3);
+      }
+
+      if (tvInnerCrestRef.current) {
+        const logoAlpha = Math.max(0, 1 - smoothstep(0.004, 0.075, p));
+        tvInnerCrestRef.current.style.opacity = logoAlpha.toFixed(3);
+      }
+
+      if (tvVignetteRef.current) {
+        const vigOpacity = 0.2 + openBlend * 0.78;
+        tvVignetteRef.current.style.opacity = vigOpacity.toFixed(3);
+      }
+
+      if (heroFadeRef.current) {
+        const heroAlpha = Math.max(0, 1 - smoothstep(0.008, 0.11, p));
+        const heroY = smoothstep(0, 0.12, p) * 36;
+        heroFadeRef.current.style.opacity = heroAlpha.toFixed(3);
+        heroFadeRef.current.style.transform = `translate3d(0, ${heroY.toFixed(1)}px, 0)`;
+      }
+
+      if (heroTopFadeRef.current) {
+        const topAlpha = Math.max(0, 1 - smoothstep(0.015, 0.13, p));
+        heroTopFadeRef.current.style.opacity = topAlpha.toFixed(3);
+      }
+
+      if (outroFadeRef.current) {
+        const outroAlpha = smoothstep(0.81, 0.93, p);
+        const outroY = (1 - outroAlpha) * 28;
+        outroFadeRef.current.style.opacity = outroAlpha.toFixed(3);
+        outroFadeRef.current.style.transform = `translate3d(0, ${outroY.toFixed(1)}px, 0)`;
+      }
+
+      if (tvVideoPlaneRef.current) {
+        const tvBaseScale = Math.max(0.18, holeW / baseW);
+        const desiredRig =
+          prefersReducedMotion || isLowPowerMode
+            ? { zoom: 1, panX: 0, panY: 0, rotate: 0 }
+            : computeCameraRig(p);
+
+        const targetZoom = 1 + (desiredRig.zoom - 1) * openBlend;
+        const targetPanX = desiredRig.panX * openBlend;
+        const targetPanY = desiredRig.panY * openBlend;
+        const targetRot = desiredRig.rotate * openBlend;
+
+        smoothZoomRef.current += (targetZoom - smoothZoomRef.current) * 0.085;
+        smoothPanXRef.current += (targetPanX - smoothPanXRef.current) * 0.085;
+        smoothPanYRef.current += (targetPanY - smoothPanYRef.current) * 0.085;
+        smoothRotateRef.current += (targetRot - smoothRotateRef.current) * 0.085;
+
+        const basePlaneScale = tvBaseScale + (1 - tvBaseScale) * openBlend;
+        const totalScale = basePlaneScale * smoothZoomRef.current;
+
+        tvVideoPlaneRef.current.style.transform = `translate3d(calc(-50% + ${smoothPanXRef.current.toFixed(
+          2
+        )}%), calc(-50% + ${currentOffsetVh.toFixed(2)}svh + ${smoothPanYRef.current.toFixed(
+          2
+        )}%), 0) scale(${totalScale.toFixed(4)}) rotate(${smoothRotateRef.current.toFixed(2)}deg)`;
+      }
+    };
+
+    const tick = () => {
+      rafId = 0;
+      if (destroyed) return;
+      if (introPhaseRef.current === 'splash' || introPhaseRef.current === 'doomsday') {
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
+
+      const targetP = targetProgressRef.current;
+      smoothProgressRef.current += (targetP - smoothProgressRef.current) * 0.11;
+
+      const p = Math.max(0, Math.min(1, smoothProgressRef.current));
+      const enterT = smoothstep(0.004, 0.14, p);
+      const easedEnter = 1 - Math.pow(1 - enterT, 2.2);
+      const exitRaw = smoothstep(0.80, 0.94, p);
+      const easedExit = 1 - Math.pow(exitRaw, 1.8);
+      const desiredOpenBlend = Math.min(easedEnter, easedExit);
+
+      smoothOpenBlendRef.current += (desiredOpenBlend - smoothOpenBlendRef.current) * 0.15;
+
+      applyStageVisuals(p, smoothOpenBlendRef.current);
+
+      const unsettled =
+        Math.abs(targetP - smoothProgressRef.current) > 0.00025 ||
+        Math.abs(desiredOpenBlend - smoothOpenBlendRef.current) > 0.0004 ||
+        (openBlendDiffCheck(p, smoothOpenBlendRef.current) &&
+          (Math.abs(smoothPanXRef.current) > 0.015 || Math.abs(smoothPanYRef.current) > 0.015));
+
+      function openBlendDiffCheck(curP: number, blend: number): boolean {
+        const rig =
+          prefersReducedMotion || isLowPowerMode
+            ? { zoom: 1, panX: 0, panY: 0, rotate: 0 }
+            : computeCameraRig(curP);
+        const tz = 1 + (rig.zoom - 1) * blend;
+        return Math.abs(tz - smoothZoomRef.current) > 0.0006;
+      }
+
+      if (unsettled) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        smoothProgressRef.current = targetP;
+        smoothOpenBlendRef.current = desiredOpenBlend;
+        applyStageVisuals(targetP, desiredOpenBlend);
+      }
+    };
+
+    const scheduleTick = () => {
+      if (!destroyed && !rafId) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    syncStageDimensions();
+    applyStageVisuals(0, 0);
+
+    // Ensure Trailer 3 autoplays smoothly & pauses cleanly when Part I scrolls offscreen
+    const vid = trailerOneVideoRef.current;
+    let vidObserver: IntersectionObserver | null = null;
+    if (vid) {
+      vid.muted = true;
+      const tryPlayTrailerOne = () => {
+        const pr = vid.play();
+        if (pr && typeof pr.catch === 'function') pr.catch(() => {});
+      };
+      tryPlayTrailerOne();
+      vid.addEventListener('loadeddata', tryPlayTrailerOne);
+
+      if (cinemaCanvasRef.current && typeof IntersectionObserver !== 'undefined') {
+        vidObserver = new IntersectionObserver(
+          (entries) => {
+            const entry = entries[0];
+            if (!entry) return;
+            if (entry.isIntersecting) tryPlayTrailerOne();
+            else vid.pause();
           },
-          onStateChange: (event: any) => {
-            // YT.PlayerState.ENDED is 0
-            if (event.data === 0) {
-              event.target.seekTo(20, true);
-              event.target.playVideo();
+          { rootMargin: '250px 0px' }
+        );
+        vidObserver.observe(cinemaCanvasRef.current);
+      }
+    }
+
+    const onViewportResize = () => {
+      syncStageDimensions();
+      applyStageVisuals(smoothProgressRef.current, smoothOpenBlendRef.current);
+      ScrollTrigger.refresh();
+      scheduleTick();
+    };
+    window.addEventListener('resize', onViewportResize);
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' && pinnedStageRef.current
+        ? new ResizeObserver(onViewportResize)
+        : null;
+    if (resizeObserver && pinnedStageRef.current) {
+      resizeObserver.observe(pinnedStageRef.current);
+    }
+
+    const triggerEl = cinemaCanvasRef.current;
+    const seqTrigger = triggerEl
+      ? ScrollTrigger.create({
+          trigger: triggerEl,
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: true,
+          invalidateOnRefresh: true,
+          onUpdate: (self) => {
+            targetProgressRef.current = self.progress;
+            if (progressFillRef.current) {
+              progressFillRef.current.style.transform = `scaleX(${self.progress.toFixed(4)})`;
+            }
+            scheduleTick();
+          },
+        })
+      : null;
+
+    scheduleTick();
+
+    return () => {
+      destroyed = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', onViewportResize);
+      vidObserver?.disconnect();
+      resizeObserver?.disconnect();
+      seqTrigger?.kill();
+    };
+  }, [prefersReducedMotion, isLowPowerMode]);
+
+  // 3. Lightweight story beat reveals & lazy second-half Trailer 2 playback
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const vid = trailerTwoVideoRef.current;
+    const stageEl = trailerTwoStageRef.current;
+    let vidObserver: IntersectionObserver | null = null;
+
+    let vidLoaded = false;
+    if (vid) {
+      vid.playbackRate = 0.72;
+      if (stageEl && typeof IntersectionObserver !== 'undefined') {
+        vidObserver = new IntersectionObserver(
+          (entries) => {
+            const entry = entries[0];
+            if (!entry) return;
+            if (entry.isIntersecting) {
+              if (!vidLoaded) {
+                vidLoaded = true;
+                vid.load();
+              }
+              const p = vid.play();
+              if (p && typeof p.catch === 'function') p.catch(() => {});
+            } else {
+              vid.pause();
             }
           },
-        },
-      });
-    };
-
-    // User gesture listener to aggressively unmute if browser policy initially held sound
-    const handleGestureUnmute = () => {
-      if (playerRef.current) {
-        try {
-          if (typeof playerRef.current.unMute === 'function') {
-            playerRef.current.unMute();
-            playerRef.current.setVolume(100);
-          }
-          if (typeof playerRef.current.playVideo === 'function') {
-            playerRef.current.playVideo();
-          }
-          setIsMuted(false);
-        } catch {}
+          { rootMargin: '850px 0px' }
+        );
+        vidObserver.observe(stageEl);
       }
-      window.removeEventListener('click', handleGestureUnmute);
-      window.removeEventListener('touchstart', handleGestureUnmute);
-      window.removeEventListener('scroll', handleGestureUnmute);
-      window.removeEventListener('keydown', handleGestureUnmute);
+    }
+
+    const ctx = gsap.context(() => {
+      [beat1Ref.current, beat2Ref.current, beat3Ref.current, beat4Ref.current].forEach(
+        (beat, index) => {
+          if (!beat) return;
+          const xStart = isLowPowerMode ? 0 : index % 2 === 0 ? -18 : 18;
+          gsap.fromTo(
+            beat,
+            { x: xStart, y: 14, force3D: true },
+            {
+              x: 0,
+              y: 0,
+              force3D: true,
+              duration: isLowPowerMode ? 0.45 : 0.65,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: beat,
+                start: 'top 88%',
+                toggleActions: 'play none none reverse',
+              },
+            }
+          );
+        }
+      );
+
+      if (!isLowPowerMode && trailerTwoStageRef.current && trailerTwoCameraRef.current) {
+        gsap.fromTo(
+          trailerTwoCameraRef.current,
+          { scale: 1.04, xPercent: -1.5, force3D: true },
+          {
+            scale: 1.18,
+            xPercent: 1.5,
+            force3D: true,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: trailerTwoStageRef.current,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.45,
+            },
+          }
+        );
+      }
+
+      gsap.utils.toArray<HTMLElement>(`.${styles.factRow}`).forEach((row, idx) => {
+        gsap.fromTo(
+          row,
+          { opacity: 0, y: 12, force3D: true },
+          {
+            opacity: 1,
+            y: 0,
+            force3D: true,
+            duration: 0.45,
+            delay: isLowPowerMode ? 0 : idx * 0.04,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: row,
+              start: 'top 90%',
+              toggleActions: 'play none none reverse',
+            },
+          }
+        );
+      });
+
+      gsap.utils
+        .toArray<HTMLElement>(`.${styles.sectionEyebrow}, .${styles.heroKicker}`)
+        .forEach((el) => {
+          gsap.fromTo(
+            el,
+            { opacity: 0, y: 10, force3D: true },
+            {
+              opacity: 1,
+              y: 0,
+              force3D: true,
+              duration: 0.45,
+              ease: 'power2.out',
+              scrollTrigger: {
+                trigger: el,
+                start: 'top 92%',
+                toggleActions: 'play none none reverse',
+              },
+            }
+          );
+        });
+    });
+
+    let alive = true;
+    document.fonts?.ready.then(() => {
+      if (alive) ScrollTrigger.refresh();
+    });
+
+    return () => {
+      alive = false;
+      vidObserver?.disconnect();
+      ctx.revert();
+    };
+  }, [isLowPowerMode]);
+
+  useEffect(() => {
+    if (introPhase === 'done' && typeof window !== 'undefined') {
+      const id = window.setTimeout(() => ScrollTrigger.refresh(), 100);
+      return () => window.clearTimeout(id);
+    }
+  }, [introPhase]);
+
+  // Track scroll threshold AND compositor-locked fixed<->absolute countdown docking (zero heavy-scroll jitter)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    let rafId = 0;
+    let isDocked: boolean | null = null;
+    let lastDockedTop = -1;
+
+    const syncBarDock = () => {
+      rafId = 0;
+      const cinemaEl = cinemaCanvasRef.current;
+      const pastHeroScroll = cinemaEl
+        ? cinemaEl.getBoundingClientRect().bottom <= window.innerHeight + 2
+        : false;
+      setHasScrolled((prev) => (prev === pastHeroScroll ? prev : pastHeroScroll));
+
+      const bar = floatingBarWrapRef.current;
+      const slot = dockSlotRef.current;
+      if (!bar || !slot) return;
+
+      const slotRect = slot.getBoundingClientRect();
+      const bottomGap = window.innerWidth <= 768 ? 9 : 15;
+      const fixedTop = window.innerHeight - bar.offsetHeight - bottomGap;
+      const shouldDock = slotRect.top <= fixedTop;
+
+      if (shouldDock) {
+        const slotPageTop = Math.round(slotRect.top + window.scrollY);
+        if (isDocked !== true || Math.abs(slotPageTop - lastDockedTop) > 1) {
+          isDocked = true;
+          lastDockedTop = slotPageTop;
+          bar.style.position = 'absolute';
+          bar.style.bottom = 'auto';
+          bar.style.top = `${slotPageTop}px`;
+          bar.style.transform = 'translate3d(-50%, 0, 0)';
+        }
+      } else if (isDocked !== false) {
+        isDocked = false;
+        bar.style.position = 'fixed';
+        bar.style.top = 'auto';
+        bar.style.bottom = `${bottomGap}px`;
+        bar.style.transform = 'translate3d(-50%, 0, 0)';
+      }
     };
 
-    window.addEventListener('click', handleGestureUnmute);
-    window.addEventListener('touchstart', handleGestureUnmute);
-    window.addEventListener('scroll', handleGestureUnmute);
-    window.addEventListener('keydown', handleGestureUnmute);
+    const scheduleDock = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(syncBarDock);
+      }
+    };
 
-    if (!(window as any).YT) {
-      const tag = document.createElement('script');
-      tag.src = 'https://www.youtube.com/iframe_api';
-      const firstScriptTag = document.getElementsByTagName('script')[0];
-      firstScriptTag?.parentNode?.insertBefore(tag, firstScriptTag);
-      (window as any).onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
-    } else if ((window as any).YT && (window as any).YT.Player) {
-      onYouTubeIframeAPIReady();
+    syncBarDock();
+    window.addEventListener('scroll', scheduleSyncWrapper, { passive: true });
+    window.addEventListener('resize', scheduleSyncWrapper, { passive: true });
+
+    function scheduleSyncWrapper() {
+      scheduleDock();
     }
 
     return () => {
-      window.removeEventListener('click', handleGestureUnmute);
-      window.removeEventListener('touchstart', handleGestureUnmute);
-      window.removeEventListener('scroll', handleGestureUnmute);
-      window.removeEventListener('keydown', handleGestureUnmute);
-      if (loopInterval) clearInterval(loopInterval);
-      try {
-        if (playerRef.current && typeof playerRef.current.destroy === 'function') {
-          playerRef.current.destroy();
-        }
-      } catch {}
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', scheduleSyncWrapper);
+      window.removeEventListener('resize', scheduleSyncWrapper);
     };
   }, []);
 
-  const toggleSound = () => {
-    if (playerRef.current && typeof playerRef.current.isMuted === 'function') {
-      if (isMuted) {
-        playerRef.current.unMute();
-        setIsMuted(false);
-      } else {
-        playerRef.current.mute();
-        setIsMuted(true);
-      }
-    } else {
-      setIsMuted(!isMuted);
+  // 4. Live client-only countdown ticker targeting 4th December 6:00 AM IST
+  useEffect(() => {
+    const startIso = GTA6_CAMPAIGN_CONFIG.eventStartIso;
+    const endIso = GTA6_CAMPAIGN_CONFIG.eventEndIso;
+    const tick = () => setCountdown(computeCountdown(startIso, endIso));
+    tick();
+    if (!startIso || Number.isNaN(Date.parse(startIso))) return;
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // 5. Real Firestore event metadata & Auth listener
+  const refreshUserPassState = useCallback(async (email: string) => {
+    setPassChecking(true);
+    try {
+      const status = await checkUserPassStatus(email);
+      setPassStatus(status);
+    } finally {
+      setPassChecking(false);
     }
-  };
-
-  // Verification & Ticket Generation State
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [verifyError, setVerifyError] = useState('');
-  const [verifiedBuyer, setVerifiedBuyer] = useState<SamvityaPassHolder | null>(null);
-
-  // Ticket Options
-  const [chosenDiscipline, setChosenDiscipline] = useState('The Port Gellhorn Heist Run (4P Squad)');
-  const [chosenSlot, setChosenSlot] = useState('Slot 1: 17:00 - 18:30 IST');
-  const [isGeneratingTicket, setIsGeneratingTicket] = useState(false);
-  const [activeTicket, setActiveTicket] = useState<GeneratedGtaTicket | null>(null);
+  }, []);
 
   useEffect(() => {
-    // Target event date: Dec 3, 2026, 10:00 AM IST
-    const targetDate = new Date('2026-12-03T10:00:00+05:30').getTime();
+    let active = true;
+    fetchGta6EventMeta().then((meta) => {
+      if (active) setEventMeta(meta);
+    });
 
-    const updateTimer = () => {
-      const now = new Date().getTime();
-      const diff = targetDate - now;
+    const unsubscribe = onAuthStateChanged(formAuth, async (currentUser) => {
+      if (!active) return;
+      setUser(currentUser);
+      setAuthReady(true);
 
-      if (diff > 0) {
-        setTimeLeft({
-          days: Math.floor(diff / (1000 * 60 * 60 * 24)),
-          hours: Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)),
-          minutes: Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60)),
-          seconds: Math.floor((diff % (1000 * 60)) / 1000),
-        });
+      if (currentUser?.email) {
+        await refreshUserPassState(currentUser.email);
       } else {
-        setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+        setPassStatus(null);
       }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
     };
+  }, [refreshUserPassState]);
 
-    updateTimer();
-    const interval = setInterval(updateTimer, 1000);
+  const scrollToTarget = (ref: React.RefObject<HTMLElement | null>) => {
+    ref.current?.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  };
 
-    // Check for cached local ticket if available
-    if (typeof window !== 'undefined') {
-      const savedTicket = localStorage.getItem('vrgc_gta6_active_ticket');
-      if (savedTicket) {
-        try {
-          setActiveTicket(JSON.parse(savedTicket));
-        } catch {}
-      }
+  const handleGetPassCta = async () => {
+    setAuthError('');
+    if (user) {
+      scrollToTarget(portalSectionRef);
+      return;
     }
 
-    return () => clearInterval(interval);
-  }, []);
-
-  const handleGoogleSignInVerify = async () => {
-    setIsVerifying(true);
-    setVerifyError('');
-
+    setAuthActionLoading(true);
     try {
       const { userEmail } = await signInWithOfficialGoogleEmail();
-      const result = await verifySamvityaBuyer(userEmail);
-
-      if (result.verified && result.passHolder) {
-        setVerifiedBuyer(result.passHolder);
+      scrollToTarget(portalSectionRef);
+      await refreshUserPassState(userEmail);
+    } catch (err: unknown) {
+      const firebaseErr = err as { code?: string; message?: string };
+      if (firebaseErr?.code === 'auth/popup-closed-by-user') {
+        setAuthError('Google sign-in popup was cancelled.');
       } else {
-        setVerifyError(
-          `Signed in as ${userEmail}, but no verified Samvitya pass from VTOP was found in VRGC Forms. Please ensure you purchased your pass on VTOP with this official account.`
-        );
+        setAuthError(firebaseErr?.message || 'Sign-in failed. Please try again.');
       }
-    } catch (err: any) {
-      if (err.code === 'auth/popup-closed-by-user') {
-        setVerifyError('Google sign-in popup was cancelled.');
-      } else {
-        setVerifyError(err.message || 'Google verification failed. Please try again.');
-      }
+      scrollToTarget(portalSectionRef);
     } finally {
-      setIsVerifying(false);
+      setAuthActionLoading(false);
     }
   };
 
-  const handleGenerateTicket = async () => {
-    if (!verifiedBuyer) return;
-
-    setIsGeneratingTicket(true);
-    try {
-      const ticket = await issueGta6Ticket(verifiedBuyer, chosenDiscipline, chosenSlot);
-      setActiveTicket(ticket);
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('vrgc_gta6_active_ticket', JSON.stringify(ticket));
-      }
-    } catch (err) {
-      alert('Error creating GTA 6 ticket. Please retry.');
-    } finally {
-      setIsGeneratingTicket(false);
-    }
+  const handleSignOut = async () => {
+    setAuthError('');
+    await signOutSamvityaSession();
+    setPassStatus(null);
   };
 
-  const handlePrint = () => {
-    if (typeof window !== 'undefined') {
-      window.print();
-    }
-  };
+  // Persistent soundtrack audio is managed by Gta6AudioProvider in _app.tsx
+
+  // Derive read-only ticket object whenever user is issued or a verified SamVITya passholder
+  const displayTicket = deriveDisplayTicket(passStatus, eventMeta);
+
+  const heroRevealed = introPhase === 'minimizing' || introPhase === 'done';
+
+  const heroCtaText = user
+    ? displayTicket
+      ? 'View your ticket'
+      : 'Check ticket status'
+    : authActionLoading
+    ? 'Signing in...'
+    : 'Sign in for ticket';
 
   return (
     <>
       <Head>
-        <title>GTA VI: VICE CITY CAMPUS SHOWDOWN — Samvitya 2026 | VRGC</title>
+        <title>GTA VI Playing Sessions — SamVITya 2026 | VRGC VIT Bhopal</title>
         <meta
           name="description"
-          content="Official Grand Theft Auto VI launch festival at Samvitya 2026, VIT Bhopal. VTOP Samvitya ticket holders login here to generate their verified GTA 6 venue access pass."
+          content="VRGC presents Grand Theft Auto VI playing sessions at VIT Bhopal's first SamVITya starting 4th December 6:00 AM. Sign in with Google to view your official pass."
         />
       </Head>
 
-      <div className="gta6-page-root">
-        {/* ── AUTHENTIC ROCKSTAR LOGO REVEAL SPLASH ── */}
-        {showSplash && (
-          <div
-            className={`rstar-loading-screen ${isFadingSplash ? 'fading-out' : ''}`}
-            onClick={dismissSplash}
-          >
-            <div className="rstar-logo-stage">
-              <img
-                src="/gta6/gta6_official_logo.png"
-                alt="Grand Theft Auto VI"
-                className="rstar-standalone-img"
-                style={{
-                  width: 'clamp(280px, 45vw, 560px)',
-                  filter: 'drop-shadow(0 0 45px rgba(255, 42, 133, 0.7)) drop-shadow(0 0 90px rgba(0, 240, 255, 0.4))',
-                }}
+      {/* ── 1. ORIGINAL BRANCH ROCKSTAR LOGO REVEAL LOADING SPLASH ── */}
+      {introPhase === 'splash' && (
+        <div
+          className="rstar-loading-screen no-print"
+          onClick={advanceFromSplash}
+          role="button"
+          tabIndex={0}
+          aria-label="GTA VI SamVITya intro screen, click to enter"
+        >
+          <div className="rstar-logo-stage">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/gta6/gta6_official_logo.png"
+              alt="Grand Theft Auto VI"
+              className="rstar-standalone-img"
+              loading="eager"
+              decoding="sync"
+              style={{
+                width: 'clamp(280px, 45vw, 560px)',
+              }}
+            />
+          </div>
+          <div className="rstar-skip-pill">CLICK TO SKIP &rarr;</div>
+        </div>
+      )}
+
+      {/* ── 2. HARDCUT POPUP 2S DOOMSDAY TIMER (ONLY TIME, THEN SWIPES DOWN TO BAR) ── */}
+      {(introPhase === 'doomsday' || introPhase === 'minimizing') && (
+        <div
+          className={`${styles.doomsdayOverlay} ${
+            introPhase === 'doomsday' ? styles.doomsdayActive : styles.doomsdayMinimizing
+          }`}
+          onClick={minimizeDoomsday}
+        >
+          <div className={styles.doomsdayClock}>
+            <span>
+              {countdown.phase === 'unset' ? '--' : String(countdown.days).padStart(2, '0')}
+            </span>
+            <span className={styles.doomsdaySep}>:</span>
+            <span>
+              {countdown.phase === 'unset' ? '--' : String(countdown.hours).padStart(2, '0')}
+            </span>
+            <span className={styles.doomsdaySep}>:</span>
+            <span>
+              {countdown.phase === 'unset' ? '--' : String(countdown.minutes).padStart(2, '0')}
+            </span>
+            <span className={styles.doomsdaySep}>:</span>
+            <span>
+              {countdown.phase === 'unset' ? '--' : String(countdown.seconds).padStart(2, '0')}
+            </span>
+          </div>
+        </div>
+      )}
+
+      <main className={styles.page}>
+        {/* ── 1ST HALF: REFERENCE TV CUTOUT ZOOM -> CONTINUOUS TRAILER 3 -> TV REAPPEARS ── */}
+        <div ref={cinemaCanvasRef} className={styles.cinemaCanvas}>
+          <div ref={pinnedStageRef} className={styles.pinnedMediaStage} aria-hidden="true">
+            <div ref={tvVideoPlaneRef} className={styles.tvVideoBackdrop}>
+              <video
+                ref={trailerOneVideoRef}
+                src={GTA6_CAMPAIGN_CONFIG.trailer1VideoUrl}
+                className={styles.scrollVideo}
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="auto"
               />
             </div>
 
-            {/* Skip pill */}
-            <div className="rstar-skip-pill">CLICK TO SKIP &rarr;</div>
+            <div ref={tvVignetteRef} className={styles.cinemaVignette} />
+
+            <div ref={tvZoomFrameRef} className={styles.tvZoomFrame}>
+              <div ref={tvHoleRef} className={styles.tvHole}>
+                <div ref={tvAmbilightRef} className={styles.tvAmbilightRing} />
+                <div ref={tvInnerCrestRef} className={styles.tvLogoOverlay}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/gta6/gta6_official_logo.png"
+                    alt=""
+                    className={styles.tvInnerCrest}
+                  />
+                </div>
+              </div>
+              <div ref={tvStandRef} className={styles.tvStand} />
+            </div>
+
+            <div className={styles.cinemaProgressRail}>
+              <div ref={progressFillRef} className={styles.cinemaProgressFill} />
+            </div>
+          </div>
+
+          <div className={styles.cinemaOverlayFlow}>
+            {/* Scene 1: Smart TV Hero Framing + Elements Below TV */}
+            <section className={styles.heroScene} aria-labelledby="campaign-hero-title">
+              <div ref={heroTopFadeRef} className={styles.container}>
+                <div className={styles.heroTopBar}>
+                  <span className={styles.heroTagline}>
+                    VRGC Campus Showcase &bull; VIT Bhopal
+                  </span>
+
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/logos/samvitya-2026.png"
+                    alt="SamVITya 2026"
+                    className={styles.samvityaLogo}
+                  />
+                </div>
+              </div>
+
+              <div ref={heroFadeRef} className={styles.heroBottom}>
+                <div className={styles.container}>
+                  <div className={styles.heroComposition}>
+                    <div>
+                      <div className={styles.heroKicker}>
+                        SamVITya 2026 &bull; 4th &ndash; 6th December
+                      </div>
+                      <h1
+                        ref={heroTitleRef}
+                        id="campaign-hero-title"
+                        className={styles.heroTitle}
+                      >
+                        <BlurText
+                          key={heroRevealed ? 'hero-title-go' : 'hero-title-hold'}
+                          as="span"
+                          text="grand theft auto"
+                          delay={14}
+                          animateBy="letters"
+                          direction="bottom"
+                          stepDuration={0.18}
+                          threshold={0}
+                          animationFrom={{ opacity: 0, y: 16 }}
+                          className={styles.heroTitleWords}
+                        />
+                        <motion.span
+                          key={heroRevealed ? 'hero-vi-go' : 'hero-vi-hold'}
+                          initial={{ opacity: 0, scale: 0.86, y: 16 }}
+                          animate={
+                            heroRevealed
+                              ? { opacity: 1, scale: 1, y: 0 }
+                              : { opacity: 0, scale: 0.86, y: 16 }
+                          }
+                          transition={{ duration: 0.42, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                          className={styles.heroTitleRoman}
+                        >
+                          VI
+                        </motion.span>
+                      </h1>
+                      <BlurText
+                        key={heroRevealed ? 'hero-sub-go' : 'hero-sub-hold'}
+                        text="PLAYING SESSIONS BY VRGC AT VIT BHOPAL"
+                        delay={16}
+                        animateBy="words"
+                        direction="bottom"
+                        stepDuration={0.18}
+                        threshold={0}
+                        animationFrom={{ opacity: 0.2, y: 10 }}
+                        className={styles.heroSubtitle}
+                      />
+                    </div>
+
+                    <div className={styles.heroActionCol}>
+                      <BlurText
+                        key={heroRevealed ? 'hero-copy-go' : 'hero-copy-hold'}
+                        text="VIT Bhopal hosts SamVITya for the first time. Sign in with Google on VRGC to view your official GTA VI playing session pass."
+                        delay={10}
+                        animateBy="words"
+                        direction="bottom"
+                        stepDuration={0.16}
+                        threshold={0}
+                        animationFrom={{ opacity: 0.25, y: 6 }}
+                        className={styles.heroCopy}
+                      />
+
+                      <div className={styles.ctaRow}>
+                        <button
+                          type="button"
+                          onClick={handleGetPassCta}
+                          disabled={authActionLoading}
+                          className={styles.ctaPrimary}
+                        >
+                          {heroCtaText}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Ambient floating scroll message (disappears once user scrolls) */}
+                </div>
+              </div>
+            </section>
+
+            {/* Scene 2: Four Slow-Motion Story Beats Over Camera-Zoomed Trailer 1 Frames */}
+            <section
+              ref={storyBeatsRef}
+              className={styles.storyBeatsFlow}
+              aria-label="Trailer I Scroll Story"
+            >
+              <div className={styles.storyBeatBand}>
+                <div className={styles.container}>
+                  <div ref={beat1Ref} className={styles.storyBeatInner}>
+                    <div className={styles.beatEyebrow}>01 &bull; SamVITya 2026</div>
+                    <ScrollFloat
+                      as="h2"
+                      containerClassName={styles.beatHeading}
+                      scrollStart="top 84%"
+                      scrollEnd="bottom 14%"
+                      animationDuration={0.35}
+                      stagger={0.008}
+                    >
+                      samvitya arrives at vit bhopal
+                    </ScrollFloat>
+                    <BlurText
+                      text="VRGC brings Grand Theft Auto VI playing sessions to VIT Bhopal."
+                      delay={10}
+                      animateBy="words"
+                      direction="bottom"
+                      stepDuration={0.14}
+                      threshold={0.1}
+                      animationFrom={{ opacity: 0.15, y: 10 }}
+                      className={styles.beatBody}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className={styles.storyBeatBand}>
+                <div className={styles.container}>
+                  <div ref={beat2Ref} className={styles.storyBeatInner}>
+                    <div className={styles.beatEyebrow}>02 &bull; Leonida</div>
+                    <ScrollFloat
+                      as="h2"
+                      containerClassName={styles.beatHeading}
+                      scrollStart="top 84%"
+                      scrollEnd="bottom 14%"
+                      animationDuration={0.35}
+                      stagger={0.008}
+                    >
+                      vice city &amp; beyond
+                    </ScrollFloat>
+                    <BlurText
+                      text="Explore the open streets of Leonida across timed console sessions at SamVITya."
+                      delay={10}
+                      animateBy="words"
+                      direction="bottom"
+                      stepDuration={0.14}
+                      threshold={0.1}
+                      animationFrom={{ opacity: 0.15, y: 10 }}
+                      className={styles.beatBody}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className={styles.storyBeatBand}>
+                <div className={styles.container}>
+                  <div ref={beat3Ref} className={styles.storyBeatInner}>
+                    <div className={styles.beatEyebrow}>03 &bull; Gaming Lab LC-005</div>
+                    <ScrollFloat
+                      as="h2"
+                      containerClassName={styles.beatHeading}
+                      scrollStart="top 84%"
+                      scrollEnd="bottom 14%"
+                      animationDuration={0.35}
+                      stagger={0.008}
+                    >
+                      dedicated ps5 stations
+                    </ScrollFloat>
+                    <BlurText
+                      text="Solo, Duo, and Double Run slots hosted by VRGC with verified pass check-in."
+                      delay={10}
+                      animateBy="words"
+                      direction="bottom"
+                      stepDuration={0.14}
+                      threshold={0.1}
+                      animationFrom={{ opacity: 0.15, y: 10 }}
+                      className={styles.beatBody}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className={styles.storyBeatBand}>
+                <div className={styles.container}>
+                  <div ref={beat4Ref} className={styles.storyBeatInner}>
+                    <div className={styles.beatEyebrow}>04 &bull; Entry Pass</div>
+                    <ScrollFloat
+                      as="h2"
+                      containerClassName={styles.beatHeading}
+                      scrollStart="top 84%"
+                      scrollEnd="bottom 14%"
+                      animationDuration={0.35}
+                      stagger={0.008}
+                    >
+                      your ticket awaits below
+                    </ScrollFloat>
+                    <BlurText
+                      text="Scroll below to check timings and view your official SamVITya pass."
+                      delay={10}
+                      animateBy="words"
+                      direction="bottom"
+                      stepDuration={0.14}
+                      threshold={0.1}
+                      animationFrom={{ opacity: 0.15, y: 10 }}
+                      className={styles.beatBody}
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Scene 3: End of 1st Half Scrolling — TV Mode Reappears & Closing Panel */}
+            <section className={styles.outroScene} aria-label="SamVITya Showcase Outro">
+              <div ref={outroFadeRef} className={styles.container}>
+                <div className={styles.outroPanel}>
+                  <span className={styles.outroEyebrow}>
+                    VRGC &times; VIT Bhopal
+                  </span>
+                  <h2 className={styles.outroTitle}>
+                    welcome to <span className={styles.outroAccent}>leonida</span>
+                  </h2>
+                  <p className={styles.outroSubtitle}>
+                    Review event details below and sign in to access your Gaming Lab LC-005 pass.
+                  </p>
+                  <div className={styles.ctaRow}>
+                    <button
+                      type="button"
+                      onClick={() => scrollToTarget(portalSectionRef)}
+                      className={styles.ctaPrimary}
+                    >
+                      Go to Session Pass &darr;
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        {/* ── REACTBITS SCROLL VELOCITY TICKER ── */}
+        <div className={styles.marqueeBand} aria-hidden="true">
+          <ScrollVelocity
+            texts={[
+              'GRAND THEFT AUTO VI • SAMVITYA 2026 • VIT BHOPAL',
+              '4TH – 6TH DECEMBER • GAMING LAB LC-005 • SCROLL FOR PASS ACCESS',
+            ]}
+            velocity={44}
+            numCopies={5}
+            className={styles.marqueeText}
+          />
+        </div>
+
+        {/* ── 2ND HALF: TRAILER 2 PLAYING CONTINUOUSLY IN THE BACKGROUND ── */}
+        <div ref={trailerTwoStageRef} className={styles.trailerTwoStage}>
+          <div className={styles.trailerTwoStageBg} aria-hidden="true">
+            <div ref={trailerTwoCameraRef} className={styles.trailerTwoCamera}>
+              <video
+                ref={trailerTwoVideoRef}
+                src={GTA6_CAMPAIGN_CONFIG.trailer2VideoUrl}
+                className={styles.trailerTwoVideo}
+                muted
+                loop
+                playsInline
+                preload="none"
+              />
+            </div>
+            <div className={styles.trailerTwoScrim} />
+          </div>
+
+          <div className={styles.trailerTwoContent}>
+            {/* Event Details Brief Over Trailer 2 Background */}
+            <section
+              id="event-brief"
+              className={styles.briefSection}
+              aria-label="SamVITya 2026 VIT Bhopal Event Details"
+            >
+              <div className={styles.container}>
+                <div className={styles.briefGrid}>
+                  <div>
+                    <div className={styles.briefBrandRow}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/logos/samvitya-2026.png"
+                        alt="SamVITya 2026"
+                        className={styles.briefLogo}
+                      />
+                    </div>
+
+                    <div className={styles.sectionEyebrow}>Event Details</div>
+                    <ScrollFloat
+                      as="h2"
+                      containerClassName={styles.sectionHeadline}
+                      scrollStart="top 86%"
+                      scrollEnd="bottom 14%"
+                    >
+                      SAMVITYA 2026 VIT BHOPAL
+                    </ScrollFloat>
+
+                    <BlurText
+                      text="Join VRGC at VIT Bhopal's first SamVITya from 4th to 6th December."
+                      delay={10}
+                      animateBy="words"
+                      direction="bottom"
+                      stepDuration={0.14}
+                      threshold={0}
+                      animationFrom={{ opacity: 0.2, y: 8 }}
+                      className={styles.sectionLead}
+                    />
+                  </div>
+
+                  <div className={styles.factsList}>
+                    <div className={styles.factRow}>
+                      <div className={styles.factLabel}>Event</div>
+                      <div className={styles.factValue}>GTA VI Event</div>
+                    </div>
+
+                    <div className={styles.factRow}>
+                      <div className={styles.factLabel}>Location</div>
+                      <div className={styles.factValue}>Gaming Lab LC-005</div>
+                    </div>
+
+                    <div className={styles.factRow}>
+                      <div className={styles.factLabel}>Hosted By</div>
+                      <div className={styles.factValue}>Virtual Reality &amp; Gaming Club (VRGC)</div>
+                    </div>
+
+                    <div className={styles.factRow}>
+                      <div className={styles.factLabel}>Dates</div>
+                      <div className={styles.factValue}>4th December &ndash; 6th December</div>
+                    </div>
+
+                    <div className={styles.factRow}>
+                      <div className={styles.factLabel}>Slots</div>
+                      <div className={styles.slotsGrid}>
+                        <div className={styles.slotItem}>
+                          <span className={styles.slotTier}>Solo</span>
+                          <span className={styles.slotDuration}>35 min</span>
+                        </div>
+                        <div className={styles.slotItem}>
+                          <span className={styles.slotTier}>Duo</span>
+                          <span className={styles.slotDuration}>40 min</span>
+                        </div>
+                        <div className={styles.slotItem}>
+                          <span className={styles.slotTier}>Double Run</span>
+                          <span className={styles.slotDuration}>80 min</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Reserved space where the floating bottom countdown bar settles upward on scroll */}
+                <div ref={dockSlotRef} className={styles.countdownDockSlot} aria-hidden="true" />
+              </div>
+            </section>
+
+            {/* Official Google Sign-In Ticket Viewer Only Over Trailer 2 Background */}
+            <section
+              ref={portalSectionRef}
+              id="pass-portal"
+              className={styles.portalSection}
+              aria-label="Official Session Ticket Viewer"
+            >
+              <div className={styles.container}>
+                <div className={styles.portalShell}>
+                  <div>
+                    <div className={styles.sectionEyebrow}>Session Pass</div>
+                    <ScrollFloat
+                      as="h2"
+                      containerClassName={styles.sectionHeadline}
+                      scrollStart="top 86%"
+                      scrollEnd="bottom 14%"
+                    >
+                      YOUR SESSION TICKET
+                    </ScrollFloat>
+                    <BlurText
+                      text="Sign in with your Google account to view, download, or print your official SamVITya GTA VI session pass."
+                      delay={10}
+                      animateBy="words"
+                      direction="bottom"
+                      stepDuration={0.14}
+                      threshold={0}
+                      animationFrom={{ opacity: 0.2, y: 8 }}
+                      className={styles.sectionLead}
+                    />
+                  </div>
+
+                  <div className={styles.portalSurface} aria-live="polite">
+                    <div className={styles.portalHeader}>
+                      <span className={styles.factLabel}>Pass Verification</span>
+
+                      {!authReady || passChecking ? (
+                        <span className={styles.statusText}>Checking</span>
+                      ) : !user ? (
+                        <span className={styles.statusText}>Signed Out</span>
+                      ) : displayTicket ? (
+                        <span className={`${styles.statusText} ${styles.statusTextSuccess}`}>
+                          Ticket Verified
+                        </span>
+                      ) : passStatus?.status === 'unavailable' ? (
+                        <span className={`${styles.statusText} ${styles.statusTextWarn}`}>
+                          Unavailable
+                        </span>
+                      ) : (
+                        <span className={`${styles.statusText} ${styles.statusTextWarm}`}>
+                          No Ticket Found
+                        </span>
+                      )}
+                    </div>
+
+                    {(!authReady || passChecking) && (
+                      <div>
+                        <h3 className={styles.portalTitle}>Checking Ticket Records</h3>
+                        <p className={styles.portalCopy}>
+                          Verifying your Google account with the VRGC pass registry.
+                        </p>
+                      </div>
+                    )}
+
+                    {authReady && !passChecking && !user && (
+                      <div>
+                        <h3 className={styles.portalTitle}>Sign In to View Ticket</h3>
+                        <p className={styles.portalCopy}>
+                          Students must sign in with their Google account to reveal their issued
+                          SamVITya GTA VI pass.
+                        </p>
+
+                        <div className={styles.ctaRow}>
+                          <button
+                            type="button"
+                            onClick={handleGetPassCta}
+                            disabled={authActionLoading}
+                            className={styles.ctaPrimary}
+                          >
+                            {authActionLoading ? 'Signing In...' : 'Sign in with Google'}
+                          </button>
+                          <Link href="/events/gta6/ticket" className={styles.ctaGhost}>
+                            Open Ticket Release Page &rarr;
+                          </Link>
+                        </div>
+
+                        {authError && (
+                          <div className={`${styles.alertNote} ${styles.alertError}`} role="alert">
+                            {authError}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {authReady && !passChecking && user && (
+                      <div>
+                        <div className={styles.accountStrip}>
+                          <div>
+                            <div className={styles.factLabel}>Signed In As</div>
+                            <div className={styles.accountEmail}>{user.email}</div>
+                          </div>
+                          <button type="button" onClick={handleSignOut} className={styles.subtleBtn}>
+                            Sign Out
+                          </button>
+                        </div>
+
+                        {displayTicket && (
+                          <div>
+                            <Gta6SmartTicket ticket={displayTicket} />
+                            <div style={{ marginTop: '1rem' }} className={styles.noPrint}>
+                              <Link href="/events/gta6/ticket" className={styles.ctaGhost}>
+                                Open Dedicated Ticket Window &rarr;
+                              </Link>
+                            </div>
+                          </div>
+                        )}
+
+                        {!displayTicket && passStatus?.status === 'not_found' && (
+                          <div>
+                            <h3 className={styles.portalTitle}>No Ticket Issued</h3>
+                            <p className={styles.portalCopy}>
+                              No issued GTA VI session ticket or SamVITya passholder entry was found
+                              for <strong>{user.email}</strong>.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => user.email && refreshUserPassState(user.email)}
+                              className={styles.ctaGhost}
+                            >
+                              Refresh Status
+                            </button>
+                          </div>
+                        )}
+
+                        {passStatus?.status === 'unavailable' && (
+                          <div>
+                            <h3 className={styles.portalTitle}>Pass Service Unavailable</h3>
+                            <p className={styles.portalCopy}>
+                              Could not reach the pass verification service right now.
+                            </p>
+                            <div
+                              className={`${styles.alertNote} ${styles.alertError}`}
+                              role="alert"
+                            >
+                              {passStatus.error}
+                            </div>
+                            <div style={{ marginTop: '1.35rem' }}>
+                              <button
+                                type="button"
+                                onClick={() => user.email && refreshUserPassState(user.email)}
+                                className={styles.ctaGhost}
+                              >
+                                Retry
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        {/* ── FLOATING SCROLL-DOWN MESSAGE (VISIBLE UNTIL END OF HERO SCROLL) ── */}
+        {introPhase === 'done' && (
+          <div
+            className={`${styles.scrollFloatingMsg} ${
+              hasScrolled ? styles.scrollFloatingMsgHidden : ''
+            }`}
+            aria-hidden="true"
+          >
+            <span>Scroll down for more details</span>
+            <span className={styles.scrollFloatingArrow}>&darr;</span>
           </div>
         )}
 
-        {/* Cinematic CRT scanlines & vignette framing */}
-        <div className="gta-crt-overlay" />
-        <div className="gta-vignette" />
-
-        {/* ── BACKGROUND VIDEO CONTAINER (LOOPING 0:20 - 1:26 WITH SOUND) ── */}
-        <div className="gta-video-bg-container">
-          <div id="gta6-yt-bg-player" />
-        </div>
-
-        {/* Ambient Dusk Sky, Vice City Glow & 3D Perspective Grid */}
-        <div className="gta6-sunset-backdrop" />
-        <div className="gta-palms-backdrop" />
-        <div className="gta6-grid-floor" />
-
-        {/* Palm tree vector silhouettes framing the horizon */}
-        <svg className="gta-palm-left no-print" viewBox="0 0 100 120" fill="url(#palmGradPink)">
-          <defs>
-            <linearGradient id="palmGradPink" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#ff2a85" />
-              <stop offset="100%" stopColor="#2c0638" />
-            </linearGradient>
-          </defs>
-          <path d="M50 120 C52 90 56 60 70 30 C58 35 48 45 42 60 C38 45 30 35 15 28 C30 38 38 52 42 70 C30 65 18 63 0 66 C18 72 32 80 40 92 C32 100 24 105 10 110 C28 108 40 105 46 120 Z" />
-        </svg>
-        <svg className="gta-palm-right no-print" viewBox="0 0 100 120" fill="url(#palmGradCyan)">
-          <defs>
-            <linearGradient id="palmGradCyan" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#00f0ff" />
-              <stop offset="100%" stopColor="#1e0533" />
-            </linearGradient>
-          </defs>
-          <path d="M50 120 C52 90 56 60 70 30 C58 35 48 45 42 60 C38 45 30 35 15 28 C30 38 38 52 42 70 C30 65 18 63 0 66 C18 72 32 80 40 92 C32 100 24 105 10 110 C28 108 40 105 46 120 Z" />
-        </svg>
-
-        {/* Floating Sound Toggle with Audio Visualizer Bars */}
-        <button
-          onClick={toggleSound}
-          className="no-print"
-          style={{
-            position: 'fixed',
-            bottom: '2rem',
-            right: '2rem',
-            zIndex: 100,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.75rem',
-            padding: '0.75rem 1.35rem',
-            borderRadius: '999px',
-            backgroundColor: isMuted ? 'rgba(15, 3, 28, 0.88)' : 'rgba(255, 42, 133, 0.95)',
-            border: isMuted ? '1px solid rgba(0, 240, 255, 0.45)' : '1px solid #ff2a85',
-            color: '#ffffff',
-            fontFamily: 'var(--font-mono)',
-            fontSize: '0.82rem',
-            fontWeight: 700,
-            letterSpacing: '0.08em',
-            boxShadow: isMuted ? '0 0 20px rgba(0, 240, 255, 0.35)' : '0 0 30px rgba(255, 42, 133, 0.8)',
-            cursor: 'pointer',
-            transition: 'all 0.25s ease',
-            backdropFilter: 'blur(10px)',
-          }}
+        {/* ── FLOATING PAGE-WIDE COUNTDOWN BAR (MOVES UP INTO 2ND HALF SLOT ON SCROLL) ── */}
+        <aside
+          ref={floatingBarWrapRef}
+          className={`${styles.floatingBarWrap} ${
+            introPhase === 'splash' || introPhase === 'doomsday'
+              ? styles.floatingBarHidden
+              : styles.floatingBarVisible
+          }`}
+          aria-label="SamVITya Event Countdown"
         >
-          {!isMuted ? (
-            <div className="gta-audio-wave">
-              <span className="gta-audio-bar" />
-              <span className="gta-audio-bar" />
-              <span className="gta-audio-bar" />
-              <span className="gta-audio-bar" />
-            </div>
-          ) : (
-            <span>🔇</span>
-          )}
-          <span>{isMuted ? 'UNMUTE SOUND' : 'MUTE SOUND'}</span>
-        </button>
-
-        {/* ── TOP HUD BAR ── */}
-        <header
-          className="no-print"
-          style={{
-            position: 'relative',
-            zIndex: 20,
-            maxWidth: '1320px',
-            margin: '0 auto',
-            padding: '7rem 1.5rem 1.5rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '1rem',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <Link
-              href="/events"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.6rem',
-                color: '#00f0ff',
-                fontSize: '0.85rem',
-                fontFamily: 'var(--font-mono)',
-                textDecoration: 'none',
-                padding: '0.45rem 1rem',
-                borderRadius: '8px',
-                backgroundColor: 'rgba(0, 240, 255, 0.08)',
-                border: '1px solid rgba(0, 240, 255, 0.3)',
-                boxShadow: '0 0 15px rgba(0, 240, 255, 0.15)',
-              }}
-            >
-              &larr; BACK TO EVENTS
-            </Link>
-          </div>
-
-          {/* Wanted Level 5 Stars & Leonida Access Clearance Tag */}
-          <div className="gta-wanted-badge">
-            <span
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '0.72rem',
-                color: '#ff2a85',
-                letterSpacing: '0.12em',
-                fontWeight: 700,
-              }}
-            >
-              LEONIDA BORDER CLEARANCE
-            </span>
-            <div style={{ display: 'flex', gap: '0.35rem' }}>
-              {[1, 2, 3, 4, 5].map((star) => (
-                <span
-                  key={star}
-                  className="gta-wanted-star"
-                  style={{ animationDelay: `${star * 0.18}s` }}
-                >
-                  &#9733;
+          <div className={styles.floatingBar}>
+            <div className={styles.floatingBrandGroup}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logos/samvitya-2026.png"
+                alt="SamVITya 2026"
+                className={styles.floatingSamvityaLogo}
+              />
+              <div className={styles.floatingBrandDivider} aria-hidden="true" />
+              <div className={styles.floatingBarMeta}>
+                <span className={styles.floatingBarTitle}>
+                  grand theft auto <span className={styles.floatingBarRoman}>VI</span>
                 </span>
-              ))}
-            </div>
-          </div>
-        </header>
-
-        {/* ── HERO BANNER ── */}
-        <section
-          className="no-print"
-          style={{
-            position: 'relative',
-            zIndex: 10,
-            maxWidth: '1240px',
-            margin: '0 auto',
-            padding: '2.5rem 1.5rem 3.5rem',
-            textAlign: 'center',
-          }}
-        >
-          {/* Samvitya Flagship Ribbon with authentic Vice City skew badge */}
-          <div style={{ marginBottom: '1.25rem' }}>
-            <div className="gta-badge-slant">
-              <span>★ SAMVITYA 2026 OFFICIAL SHOWDOWN ★</span>
-            </div>
-          </div>
-
-          {/* Official GTA VI Headline Typography in Vice City Sunset & Interactive Scroll Style */}
-          <div
-            style={{
-              maxWidth: '980px',
-              margin: '0 auto 3rem',
-              textAlign: 'center',
-            }}
-          >
-            <h1
-              className="gta-sunset-title"
-              style={{
-                backgroundPosition: `${Math.min(scrollY * 0.25, 100)}% center`,
-              }}
-            >
-              Grand Theft Auto VI
-            </h1>
-
-            <div className="gta-sunset-subhead">
-              Vice City, USA.
+                <span className={styles.floatingBarSub}>4th &ndash; 6th December</span>
+              </div>
             </div>
 
-            <p className="gta-sunset-body">
-              Jason and Lucia have always known the deck is stacked against them. But when an easy score goes wrong,
-              they find themselves on the darkest side of the sunniest place in America, in the middle of a criminal
-              conspiracy stretching across the state of Leonida — forced to rely on each other more than ever if they want to make it out alive.
-            </p>
-          </div>
-
-          {/* ── COUNTDOWN TO DEC 3, 10:00 AM HUD ── */}
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '1.25rem',
-              padding: '1.25rem 2.5rem',
-              borderRadius: '16px',
-              backgroundColor: 'rgba(15, 3, 28, 0.9)',
-              border: '1px solid rgba(255, 42, 133, 0.45)',
-              boxShadow: '0 0 35px rgba(255, 42, 133, 0.3)',
-              margin: '1.5rem auto 3.5rem',
-              position: 'relative',
-              zIndex: 15,
-              flexWrap: 'wrap',
-              justifyContent: 'center',
-            }}
-          >
-            <div style={{ textAlign: 'center', minWidth: '70px' }}>
-              <span
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 'clamp(2.5rem, 5vw, 3.8rem)',
-                  color: '#ff2a85',
-                  lineHeight: 1,
-                  display: 'block',
-                }}
-              >
-                {String(timeLeft.days).padStart(2, '0')}
-              </span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#94a3b8', letterSpacing: '0.12em' }}>
-                DAYS
-              </span>
-            </div>
-            <span style={{ fontSize: '2.5rem', color: 'rgba(255,255,255,0.2)', lineHeight: 1 }}>:</span>
-            <div style={{ textAlign: 'center', minWidth: '70px' }}>
-              <span
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 'clamp(2.5rem, 5vw, 3.8rem)',
-                  color: '#00f0ff',
-                  lineHeight: 1,
-                  display: 'block',
-                }}
-              >
-                {String(timeLeft.hours).padStart(2, '0')}
-              </span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#94a3b8', letterSpacing: '0.12em' }}>
-                HOURS
-              </span>
-            </div>
-            <span style={{ fontSize: '2.5rem', color: 'rgba(255,255,255,0.2)', lineHeight: 1 }}>:</span>
-            <div style={{ textAlign: 'center', minWidth: '70px' }}>
-              <span
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 'clamp(2.5rem, 5vw, 3.8rem)',
-                  color: '#c084fc',
-                  lineHeight: 1,
-                  display: 'block',
-                }}
-              >
-                {String(timeLeft.minutes).padStart(2, '0')}
-              </span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#94a3b8', letterSpacing: '0.12em' }}>
-                MINS
-              </span>
-            </div>
-            <span style={{ fontSize: '2.5rem', color: 'rgba(255,255,255,0.2)', lineHeight: 1 }}>:</span>
-            <div style={{ textAlign: 'center', minWidth: '70px' }}>
-              <span
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 'clamp(2.5rem, 5vw, 3.8rem)',
-                  color: '#f6a800',
-                  lineHeight: 1,
-                  display: 'block',
-                }}
-              >
-                {String(timeLeft.seconds).padStart(2, '0')}
-              </span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#94a3b8', letterSpacing: '0.12em' }}>
-                SECS
-              </span>
-            </div>
-          </div>
-        </section>
-
-        {/* ── VTOP SAMVITYA AUTHENTICATION & TICKET GENERATOR ── */}
-        <section
-          id="ticket-generator-portal"
-          style={{
-            position: 'relative',
-            zIndex: 10,
-            maxWidth: '860px',
-            margin: '0 auto',
-            padding: '1rem 1.5rem 6rem',
-          }}
-        >
-          {/* STEP 1: Not Verified yet */}
-          {!verifiedBuyer && !activeTicket && (
-            <div
-              className="gta-card"
-              style={{
-                padding: 'clamp(2rem, 5vw, 3.5rem)',
-                borderColor: 'rgba(255, 42, 133, 0.45)',
-              }}
-            >
-              <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-                <div
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: '0.8rem',
-                    letterSpacing: '0.2em',
-                    color: '#00f0ff',
-                    textTransform: 'uppercase',
-                    marginBottom: '0.5rem',
-                  }}
-                >
-                  OPERATION 01 &bull; LEONIDA AIRSPACE ENTRY &bull; AUTH PROTOCOL
+            <div className={styles.floatingCountdownGroup}>
+              <div className={styles.floatingCountdown} aria-live="polite">
+                <div className={styles.floatingUnit}>
+                  <span className={styles.floatingNum}>
+                    {countdown.phase === 'unset' ? '--' : String(countdown.days).padStart(2, '0')}
+                  </span>
+                  <span className={styles.floatingUnitLabel}>DAYS</span>
                 </div>
-                <h2
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontSize: 'clamp(2.2rem, 4.5vw, 3.4rem)',
-                    color: '#ffffff',
-                    lineHeight: 1.05,
-                    margin: '0 0 1rem',
-                  }}
-                >
-                  AUTHENTICATE SAMVITYA PASS
-                </h2>
-                <p
-                  style={{
-                    color: '#cbd5e1',
-                    fontSize: '0.98rem',
-                    lineHeight: 1.6,
-                    maxWidth: '680px',
-                    margin: '0 auto',
-                  }}
-                >
-                  Purchased your <strong>Samvitya Fest Pass on VTOP</strong>? Authenticate your
-                  official VIT student Google email via <strong>VRGC Forms</strong> to unlock your
-                  verified <strong>Leonida District Venue Pass</strong> with encrypted security barcode.
-                </p>
+                <span className={styles.floatingSep} aria-hidden="true">:</span>
+                <div className={styles.floatingUnit}>
+                  <span className={styles.floatingNum}>
+                    {countdown.phase === 'unset' ? '--' : String(countdown.hours).padStart(2, '0')}
+                  </span>
+                  <span className={styles.floatingUnitLabel}>HRS</span>
+                </div>
+                <span className={styles.floatingSep} aria-hidden="true">:</span>
+                <div className={styles.floatingUnit}>
+                  <span className={styles.floatingNum}>
+                    {countdown.phase === 'unset' ? '--' : String(countdown.minutes).padStart(2, '0')}
+                  </span>
+                  <span className={styles.floatingUnitLabel}>MIN</span>
+                </div>
+                <span className={styles.floatingSep} aria-hidden="true">:</span>
+                <div className={styles.floatingUnit}>
+                  <span className={styles.floatingNum}>
+                    {countdown.phase === 'unset' ? '--' : String(countdown.seconds).padStart(2, '0')}
+                  </span>
+                  <span className={styles.floatingUnitLabel}>SEC</span>
+                </div>
               </div>
 
-              {/* Primary Action: One-Click Google Sign-In with Official Email */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', alignItems: 'center' }}>
-                <button
-                  type="button"
-                  onClick={handleGoogleSignInVerify}
-                  disabled={isVerifying}
-                  className="gta-btn-primary"
-                  style={{
-                    width: '100%',
-                    maxWidth: '480px',
-                    padding: '1.1rem 2rem',
-                    fontSize: '1.2rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.8rem',
-                  }}
-                >
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                    <path
-                      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                      fill="#ffffff"
-                    />
-                    <path
-                      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                      fill="#ffffff"
-                    />
-                    <path
-                      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                      fill="#ffffff"
-                    />
-                    <path
-                      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                      fill="#ffffff"
-                    />
+              <button
+                type="button"
+                onClick={handleToggleMusic}
+                className={`${styles.floatingIconBtn} ${
+                  isMusicPlaying ? styles.floatingIconBtnActive : ''
+                }`}
+                aria-label={isMusicPlaying ? 'Turn off music' : 'Turn on music'}
+                title={isMusicPlaying ? 'Turn off music' : 'Turn on music'}
+                aria-pressed={isMusicPlaying}
+              >
+                {isMusicPlaying ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
                   </svg>
-                  {isVerifying ? 'ACCESSING LEONIDA DATANET...' : 'LOGIN VIA OFFICIAL MAIL'}
-                </button>
-
-                {verifyError && (
-                  <div
-                    style={{
-                      width: '100%',
-                      maxWidth: '460px',
-                      padding: '1rem 1.25rem',
-                      borderRadius: '8px',
-                      backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                      border: '1px solid rgba(239, 68, 68, 0.4)',
-                      color: '#f87171',
-                      fontSize: '0.9rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.75rem',
-                    }}
-                  >
-                    <span>&#9888;</span> {verifyError}
-                  </div>
+                ) : (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <line x1="23" y1="9" x2="17" y2="15" />
+                    <line x1="17" y1="9" x2="23" y2="15" />
+                  </svg>
                 )}
-              </div>
+              </button>
             </div>
-          )}
-
-          {/* STEP 2: Buyer Verified & Selecting Slot / Category */}
-          {verifiedBuyer && !activeTicket && (
-            <div
-              className="gta-card"
-              style={{
-                padding: 'clamp(2rem, 5vw, 3.5rem)',
-                borderColor: 'rgba(0, 240, 255, 0.5)',
-              }}
-            >
-              <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    color: '#22c55e',
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: '0.8rem',
-                    marginBottom: '0.5rem',
-                    padding: '0.3rem 0.8rem',
-                    borderRadius: '999px',
-                    backgroundColor: 'rgba(34, 197, 94, 0.15)',
-                    border: '1px solid rgba(34, 197, 94, 0.4)',
-                  }}
-                >
-                  &#x2714; LEONIDA PROTOCOL: OPERATIVE IDENTIFIED
-                </div>
-                <h2
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontSize: 'clamp(2.5rem, 5vw, 3.8rem)',
-                    color: '#ffffff',
-                    lineHeight: 1,
-                    margin: '0.5rem 0 0.8rem',
-                  }}
-                >
-                  CLEARANCE GRANTED: {verifiedBuyer.name}
-                </h2>
-                <p style={{ color: '#94a3b8', fontSize: '0.95rem', margin: 0 }}>
-                  OPERATIVE ID: <strong style={{ color: '#fff' }}>{verifiedBuyer.regNumber}</strong> &bull; VTOP
-                  SECURE PASS: <strong style={{ color: '#00f0ff' }}>{verifiedBuyer.vtopTransactionId}</strong>
-                </p>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                <div>
-                  <label
-                    style={{
-                      display: 'block',
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '0.8rem',
-                      color: '#cbd5e1',
-                      marginBottom: '0.8rem',
-                    }}
-                  >
-                    SELECT YOUR LEONIDA MISSION TRACK
-                  </label>
-
-                  {/* Visual Track Selection Cards with Official Rockstar Artworks */}
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                      gap: '1rem',
-                      marginBottom: '0.5rem',
-                    }}
-                  >
-                    {[
-                      {
-                        id: 'The Port Gellhorn Heist Run (4P Squad)',
-                        title: 'Port Gellhorn Heist',
-                        subtitle: '4P Co-op Time-Attack',
-                        img: '/gta6/an-extended-look.0zw.9~1j0ne~4.jpg',
-                      },
-                      {
-                        id: 'Ocean Drive Racing Wheel Time-Trial (1v1)',
-                        title: 'Ocean Drive Sprint',
-                        subtitle: '1v1 Direct-Drive Fanatec Rigs',
-                        img: '/gta6/launch-trailer.0.fbrrtu5j-9_.jpg',
-                      },
-                      {
-                        id: 'Vice Spatial VR & Photomode Lounge (Open)',
-                        title: 'Vice Spatial Free Roam',
-                        subtitle: 'Photomode & VR Arena',
-                        img: '/gta6/onlyInLeonidaDesktop.15y2n40f3axwo.jpg',
-                      },
-                    ].map((track) => {
-                      const isSelected = chosenDiscipline === track.id;
-                      return (
-                        <div
-                          key={track.id}
-                          onClick={() => setChosenDiscipline(track.id)}
-                          style={{
-                            cursor: 'pointer',
-                            borderRadius: '12px',
-                            overflow: 'hidden',
-                            border: isSelected ? '2px solid #00f0ff' : '1px solid rgba(255, 255, 255, 0.15)',
-                            backgroundColor: isSelected ? 'rgba(0, 240, 255, 0.12)' : 'rgba(15, 3, 28, 0.85)',
-                            boxShadow: isSelected ? '0 0 25px rgba(0, 240, 255, 0.4)' : 'none',
-                            transition: 'all 0.25s ease',
-                          }}
-                        >
-                          <div
-                            style={{
-                              height: '110px',
-                              backgroundImage: `url(${track.img})`,
-                              backgroundSize: 'cover',
-                              backgroundPosition: 'center',
-                              position: 'relative',
-                            }}
-                          >
-                            <div
-                              style={{
-                                position: 'absolute',
-                                inset: 0,
-                                background: 'linear-gradient(180deg, transparent 30%, rgba(15, 3, 28, 0.95) 100%)',
-                              }}
-                            />
-                            {isSelected && (
-                              <span
-                                style={{
-                                  position: 'absolute',
-                                  top: '8px',
-                                  right: '8px',
-                                  backgroundColor: '#00f0ff',
-                                  color: '#000',
-                                  fontSize: '0.65rem',
-                                  fontWeight: 800,
-                                  fontFamily: 'var(--font-mono)',
-                                  padding: '2px 8px',
-                                  borderRadius: '999px',
-                                }}
-                              >
-                                SELECTED
-                              </span>
-                            )}
-                          </div>
-                          <div style={{ padding: '0.8rem 1rem' }}>
-                            <div
-                              style={{
-                                fontFamily: 'var(--font-display)',
-                                fontSize: '1.15rem',
-                                color: isSelected ? '#00f0ff' : '#ffffff',
-                                textTransform: 'uppercase',
-                                lineHeight: 1.1,
-                              }}
-                            >
-                              {track.title}
-                            </div>
-                            <div
-                              style={{
-                                fontFamily: 'var(--font-mono)',
-                                fontSize: '0.72rem',
-                                color: '#94a3b8',
-                                marginTop: '4px',
-                              }}
-                            >
-                              {track.subtitle}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    style={{
-                      display: 'block',
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '0.8rem',
-                      color: '#cbd5e1',
-                      marginBottom: '0.5rem',
-                    }}
-                  >
-                    ARENA DEPLOYMENT WINDOW
-                  </label>
-                  <select
-                    value={chosenSlot}
-                    onChange={(e) => setChosenSlot(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '1rem 1.25rem',
-                      borderRadius: '8px',
-                      backgroundColor: '#120422',
-                      border: '1px solid rgba(0, 240, 255, 0.3)',
-                      color: '#ffffff',
-                      fontFamily: 'var(--font-body)',
-                      fontSize: '0.95rem',
-                      outline: 'none',
-                    }}
-                  >
-                    <option value="Slot 1: 17:00 - 18:30 IST">Phase 1 &bull; 17:00 - 18:30 IST (Early Heist Wave)</option>
-                    <option value="Slot 2: 18:30 - 20:00 IST">Phase 2 &bull; 18:30 - 20:00 IST (Prime Sunset Bracket)</option>
-                    <option value="Slot 3: 20:00 - 21:30 IST">Phase 3 &bull; 20:00 - 21:30 IST (Central Auditorium Grand Finals)</option>
-                  </select>
-                </div>
-
-                <button
-                  onClick={handleGenerateTicket}
-                  disabled={isGeneratingTicket}
-                  className="gta-btn-primary"
-                  style={{
-                    marginTop: '0.5rem',
-                    padding: '1.15rem 2rem',
-                    fontSize: '1.25rem',
-                  }}
-                >
-                  {isGeneratingTicket ? 'PRINTING LEONIDA ACCESS PASS...' : 'ISSUE LEONIDA VENUE PASS &rarr;'}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 3: Printable GTA 6 Event Ticket */}
-          {activeTicket && (
-            <div id="printable-gta-ticket">
-              <div className="gta-samvitya-ticket" style={{ padding: 'clamp(2rem, 5vw, 3rem)' }}>
-                <div className="gta-ticket-punch-left" />
-                <div className="gta-ticket-punch-right" />
-
-                {/* Ticket Header */}
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '1rem',
-                    borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-                    paddingBottom: '1.5rem',
-                  }}
-                >
-                  <div>
-                    <div
-                      style={{
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '0.75rem',
-                        color: '#ff2a85',
-                        letterSpacing: '0.15em',
-                        textTransform: 'uppercase',
-                        fontWeight: 700,
-                      }}
-                    >
-                      STATE OF LEONIDA &bull; OFFICIAL ARENA ACCESS
-                    </div>
-                    <div
-                      style={{
-                        fontFamily: 'var(--font-display)',
-                        fontSize: 'clamp(2.2rem, 4vw, 3.2rem)',
-                        color: '#ffffff',
-                        lineHeight: 1,
-                        margin: '0.3rem 0',
-                      }}
-                    >
-                      GTA VI: VICE CITY SHOWDOWN
-                    </div>
-                    <div style={{ color: '#00f0ff', fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }}>
-                      VTOP AUTH CODE: {activeTicket.vtopTransactionId}
-                    </div>
-                  </div>
-
-                  <div style={{ textAlign: 'right' }}>
-                    <div
-                      style={{
-                        display: 'inline-block',
-                        padding: '0.4rem 0.9rem',
-                        borderRadius: '6px',
-                        backgroundColor: 'rgba(34, 197, 94, 0.15)',
-                        border: '1px solid rgba(34, 197, 94, 0.4)',
-                        color: '#22c55e',
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '0.8rem',
-                        fontWeight: 700,
-                      }}
-                    >
-                      STATUS: ACCESS GRANTED
-                    </div>
-                    <div
-                      style={{
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '0.75rem',
-                        color: '#94a3b8',
-                        marginTop: '0.4rem',
-                      }}
-                    >
-                      PASS ID: {activeTicket.ticketId}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Ticket Details Grid */}
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                    gap: '1.5rem',
-                    margin: '2rem 0',
-                  }}
-                >
-                  <div>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#94a3b8' }}>
-                      PARTICIPANT NAME
-                    </div>
-                    <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#ffffff' }}>
-                      {activeTicket.userName}
-                    </div>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem', color: '#ff80bf' }}>
-                      {activeTicket.regNumber}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#94a3b8' }}>
-                      DISCIPLINE
-                    </div>
-                    <div style={{ fontSize: '1.05rem', fontWeight: 600, color: '#ffffff' }}>
-                      {activeTicket.category}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#94a3b8' }}>
-                      ALLOCATED VENUE &amp; SLOT
-                    </div>
-                    <div style={{ fontSize: '1.05rem', fontWeight: 600, color: '#00f0ff' }}>
-                      {activeTicket.slotTime}
-                    </div>
-                    <div style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>{activeTicket.venue}</div>
-                  </div>
-                </div>
-
-                <div className="gta-ticket-perforation" />
-
-                {/* Barcode & Security Verification Footer */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: '1.5rem',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-                    {/* Simulated Authentic Barcode */}
-                    <div
-                      style={{
-                        padding: '0.6rem 1rem',
-                        backgroundColor: '#ffffff',
-                        borderRadius: '6px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <div
-                        style={{
-                          height: '42px',
-                          width: '180px',
-                          backgroundImage: `repeating-linear-gradient(90deg, #000 0px, #000 2px, #fff 2px, #fff 4px, #000 4px, #000 8px, #fff 8px, #fff 10px, #000 10px, #000 13px, #fff 13px, #fff 15px, #000 15px, #000 19px, #fff 19px, #fff 21px)`,
-                        }}
-                      />
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-mono)',
-                          fontSize: '0.7rem',
-                          color: '#000',
-                          letterSpacing: '0.12em',
-                          fontWeight: 700,
-                          marginTop: '2px',
-                        }}
-                      >
-                        {activeTicket.verificationCode}
-                      </span>
-                    </div>
-
-                    <div>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#ff2a85', fontWeight: 700 }}>
-                        SCAN AT ENTRANCE GATE
-                      </div>
-                      <div style={{ fontSize: '0.82rem', color: '#94a3b8', maxWidth: '320px' }}>
-                        Bring this digital pass or printed copy along with your physical VIT student ID card
-                        to Lab 304 / Central Auditorium.
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="no-print" style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-                    <button onClick={handlePrint} className="gta-btn-secondary" style={{ padding: '0.75rem 1.4rem' }}>
-                      &#128438; PRINT TICKET
-                    </button>
-                    <button
-                      onClick={() => {
-                        setActiveTicket(null);
-                        setVerifiedBuyer(null);
-                        if (typeof window !== 'undefined') {
-                          localStorage.removeItem('vrgc_gta6_active_ticket');
-                        }
-                      }}
-                      style={{
-                        background: 'transparent',
-                        border: '1px solid rgba(255,255,255,0.2)',
-                        color: 'rgba(255,255,255,0.6)',
-                        padding: '0.75rem 1rem',
-                        borderRadius: '8px',
-                        cursor: 'pointer',
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '0.8rem',
-                      }}
-                    >
-                      CLEAR &amp; LOGOUT
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
-      </div>
+          </div>
+        </aside>
+      </main>
     </>
   );
 }

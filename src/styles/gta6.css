@@ -662,34 +662,26 @@
 @keyframes rstar-logo-reveal {
   0% {
     opacity: 0;
-    transform: scale(0.78);
-    filter: brightness(0) blur(12px) drop-shadow(0 0 0px transparent);
+    transform: scale3d(0.88, 0.88, 1);
   }
-  30% {
-    opacity: 0.85;
-    filter: brightness(1.3) blur(2px) drop-shadow(0 0 45px rgba(246, 168, 0, 0.8));
-  }
-  50% {
+  18% {
     opacity: 1;
-    transform: scale(1);
-    filter: brightness(1) blur(0px) drop-shadow(0 0 35px rgba(246, 168, 0, 0.6)) drop-shadow(0 0 70px rgba(255, 42, 133, 0.4));
+    transform: scale3d(0.98, 0.98, 1);
   }
-  85% {
+  84% {
     opacity: 1;
-    transform: scale(1.05);
-    filter: brightness(1.05) blur(0px) drop-shadow(0 0 50px rgba(246, 168, 0, 0.7));
+    transform: scale3d(1.04, 1.04, 1);
   }
   100% {
     opacity: 0;
-    transform: scale(1.15);
-    filter: brightness(2) blur(8px) drop-shadow(0 0 80px rgba(255, 255, 255, 1));
+    transform: scale3d(1.1, 1.1, 1);
   }
 }
 
 @keyframes rstar-wordmark-fade {
-  0% { opacity: 0; transform: translateY(12px); letter-spacing: 0.5em; }
-  35%, 80% { opacity: 0.95; transform: translateY(0); letter-spacing: 0.35em; }
-  100% { opacity: 0; transform: translateY(-8px); letter-spacing: 0.45em; }
+  0% { opacity: 0; transform: translate3d(0, 12px, 0); letter-spacing: 0.5em; }
+  35%, 80% { opacity: 0.95; transform: translate3d(0, 0, 0); letter-spacing: 0.35em; }
+  100% { opacity: 0; transform: translate3d(0, -8px, 0); letter-spacing: 0.45em; }
 }
 
 @keyframes rstar-fade-out {
@@ -710,15 +702,16 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.8s;
+  transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.55s;
 }
 
 .rstar-loading-screen.fading-out {
-  animation: rstar-fade-out 0.8s forwards ease-in-out;
+  animation: rstar-fade-out 0.55s forwards ease-in-out;
 }
 
-/* Authentic Rockstar Logo Reveal Stage */
+/* Authentic Rockstar Logo Reveal Stage (pure GPU compositor, zero blur filters) */
 .rstar-logo-stage {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -726,11 +719,29 @@
   text-align: center;
 }
 
+.rstar-logo-stage::before {
+  content: '';
+  position: absolute;
+  width: clamp(360px, 56vw, 720px);
+  height: clamp(360px, 56vw, 720px);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 42, 133, 0.24) 0%,
+    rgba(246, 168, 0, 0.14) 36%,
+    transparent 68%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
 .rstar-standalone-img {
+  position: relative;
+  z-index: 1;
   width: clamp(140px, 18vw, 210px);
   height: auto;
-  animation: rstar-logo-reveal 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  will-change: transform, opacity, filter;
+  animation: rstar-logo-reveal 2.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
 }
 
 .rstar-games-wordmark {
@@ -767,4 +778,29 @@
   background: rgba(255, 42, 133, 0.4);
   border-color: #ff2a85;
   box-shadow: 0 0 20px rgba(255, 42, 133, 0.6);
+}
+
+/* Official GTA Display & UI Fonts for SamVITya GTA VI Campaign */
+@font-face {
+  font-family: 'Pricedown';
+  src: url('/fonts/pricedown.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'GTA Long';
+  src: url('/fonts/gta-long.woff') format('woff');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'GTA Round';
+  src: url('/fonts/gta-round-bold.woff') format('woff');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
 }

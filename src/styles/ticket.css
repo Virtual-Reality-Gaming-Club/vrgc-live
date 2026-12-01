@@ -53,21 +53,25 @@
 }
 
 @media print {
-  body * {
-    visibility: hidden;
-  }
-  #printable-gta-ticket, #printable-gta-ticket * {
-    visibility: visible;
-  }
-  #printable-gta-ticket {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    background: #000 !important;
-    color: #fff !important;
-  }
+  .ink-nav,
+  .ink-footer,
   .no-print {
     display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  #printable-gta-ticket,
+  #printable-gta-ticket *,
+  #printable-gta-ticket-pages,
+  #printable-gta-ticket-pages * {
+    visibility: visible !important;
+  }
+  #printable-gta-ticket-pages {
+    display: block !important;
+    position: relative !important;
+    width: 100% !important;
   }
 }
