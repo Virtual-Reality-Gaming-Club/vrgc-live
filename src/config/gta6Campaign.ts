@@ -26,4 +26,5 @@ export const GTA6_CAMPAIGN_CONFIG = {
     'https://music.youtube.com/playlist?list=OLAK5uy_nS2GuWSkIGQ9rFHpr6fYkGHqyawmAkI6U&si=ackQ0ejFyAEOH4zw&drli=1',
   audioPlaylistTrackCount: 61,
   audioTrackLabel: 'SamVITya × GTA VI Playlist',
+  eventTracks: [] as string[],
 } as const;
