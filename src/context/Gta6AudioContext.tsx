@@ -38,18 +38,30 @@ export function useGta6Audio() {
 const GTA6_ROUTES = new Set(['/events/gta6', '/events/gta6/ticket']);
 const YT_IFRAME_ID = 'gta6-yt-playlist-player';
 
+function detectMobileDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  const narrowOrCoarse =
+    window.matchMedia?.('(max-width: 768px), (pointer: coarse)').matches ?? false;
+  const mobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+    navigator.userAgent || ''
+  );
+  return narrowOrCoarse || mobileUa;
+}
+
 export function Gta6AudioProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const isGta6Route = GTA6_ROUTES.has(router.pathname);
 
-  // Unmuted by default on every load
+  // Desktop starts unmuted; mobile keeps music muted by default until toggled
   const [isMusicPlaying, setIsMusicPlaying] = useState(true);
+  const [isMobileDefault, setIsMobileDefault] = useState(false);
   const [hasActivated, setHasActivated] = useState(isGta6Route);
   const [origin, setOrigin] = useState('');
 
   const playerRef = useRef<YTPlayer | null>(null);
   const readyRef = useRef(false);
   const userMutedRef = useRef(false);
+  const userToggledRef = useRef(false);
   const isGta6RouteRef = useRef(isGta6Route);
   isGta6RouteRef.current = isGta6Route;
 
@@ -63,6 +75,12 @@ export function Gta6AudioProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
+      const mobile = detectMobileDevice();
+      setIsMobileDefault(mobile);
+      if (mobile && !userToggledRef.current) {
+        userMutedRef.current = true;
+        setIsMusicPlaying(false);
+      }
       setOrigin(window.location.origin);
     }
   }, []);
@@ -78,8 +96,8 @@ export function Gta6AudioProvider({ children }: { children: React.ReactNode }) {
     const idx = startIndexRef.current ?? 0;
     const params = new URLSearchParams({
       enablejsapi: '1',
-      autoplay: '1',
-      mute: '0',
+      autoplay: isMobileDefault ? '0' : '1',
+      mute: isMobileDefault ? '1' : '0',
       controls: '0',
       disablekb: '1',
       fs: '0',
@@ -94,7 +112,7 @@ export function Gta6AudioProvider({ children }: { children: React.ReactNode }) {
       origin,
     });
     return `https://www.youtube.com/embed/?${params.toString()}`;
-  }, [hasActivated, origin]);
+  }, [hasActivated, origin, isMobileDefault]);
 
   const ensurePlayback = useCallback(() => {
     const player = playerRef.current;
@@ -235,6 +253,7 @@ export function Gta6AudioProvider({ children }: { children: React.ReactNode }) {
 
   const toggleMusic = useCallback(() => {
     const player = playerRef.current;
+    userToggledRef.current = true;
     const nextMuted = !userMutedRef.current;
     userMutedRef.current = nextMuted;
     setIsMusicPlaying(!nextMuted);

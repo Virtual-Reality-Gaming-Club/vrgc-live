@@ -1,0 +1,64 @@
+.cleanCardFace {
+  border-radius: 18px;
+  background: transparent;
+}
+
+.cleanHelperCaption {
+  margin: 0;
+  font-size: 0.78rem;
+  color: rgba(240, 234, 248, 0.72);
+  text-align: center;
+}
+
+.printDeckRoot {
+  display: none;
+}
+
+@media print {
+  :global(body):has(.printDeckRoot) > :global(#__next) {
+    display: none !important;
+  }
+
+  .printDeckRoot {
+    display: block !important;
+    width: 100%;
+    color: #000000;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .printSheetPage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 262mm;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .printSheetPageLast {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .printCardFrame {
+    position: relative;
+    width: 122mm;
+    height: 226mm;
+    border-radius: 18px;
+    overflow: hidden;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .printPageFooter {
+    margin-top: 6mm;
+    font-family: monospace;
+    font-size: 9.5pt;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #222222;
+    text-transform: uppercase;
+  }
+}

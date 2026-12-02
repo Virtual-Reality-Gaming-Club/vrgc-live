@@ -307,7 +307,7 @@
   background-color: #0b0216;
   background-image: 
     linear-gradient(90deg, rgba(8, 1, 14, 0.96) 0%, rgba(12, 2, 22, 0.92) 42%, rgba(12, 2, 22, 0.55) 70%, rgba(8, 1, 14, 0.2) 100%),
-    url('/gta6/jasonlucia.jpg');
+    url('/gta6/jasonlucia.webp');
   background-size: cover;
   background-position: right 20% center;
   background-repeat: no-repeat;
@@ -361,7 +361,7 @@
   .gta-spotlight-tile {
     background-image: 
       linear-gradient(180deg, rgba(8, 1, 14, 0.95) 0%, rgba(12, 2, 22, 0.92) 50%, rgba(8, 1, 14, 0.5) 100%),
-      url('/gta6/jasonlucia.jpg');
+      url('/gta6/jasonlucia.webp');
     background-position: center top;
   }
   .gta-spotlight-content {

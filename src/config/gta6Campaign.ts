@@ -21,10 +21,10 @@ export const GTA6_CAMPAIGN_CONFIG = {
   /**
    * YouTube Music soundtrack playlist for GTA VI & Ticket pages.
    */
-  audioPlaylistId: 'OLAK5uy_nS2GuWSkIGQ9rFHpr6fYkGHqyawmAkI6U',
+  audioPlaylistId: 'PLDsRtKWVCw_k',
   audioPlaylistUrl:
-    'https://music.youtube.com/playlist?list=OLAK5uy_nS2GuWSkIGQ9rFHpr6fYkGHqyawmAkI6U&si=ackQ0ejFyAEOH4zw&drli=1',
-  audioPlaylistTrackCount: 61,
+    'https://music.youtube.com/playlist?list=PLDsRtKWVCw_k&si=qqsN8J40Ot97FqLT&drli=1',
+  audioPlaylistTrackCount: 14,
   audioTrackLabel: 'SamVITya × GTA VI Playlist',
   eventTracks: [] as string[],
 } as const;

@@ -31,7 +31,3 @@ export interface CodeHeistSquadAllotment {
     originType: CodeHeistTicketType;
   }[];
 }
-
-export const MOCK_CODE_HEIST_REGISTRATIONS: CodeHeistRegistration[] = [];
-
-export const MOCK_SQUAD_ALLOTMENTS: CodeHeistSquadAllotment[] = [];

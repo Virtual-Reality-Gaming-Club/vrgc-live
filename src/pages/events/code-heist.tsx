@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
+import QRCode from 'qrcode';
 import { signInWithPopup, signOut, onAuthStateChanged, User } from 'firebase/auth';
 import { formAuth, googleProvider } from '@/utils/firebase/client';
 import {
@@ -67,16 +68,45 @@ export default function CodeHeistPage() {
   const [squadResult, setSquadResult] = useState<CodeHeistSquadAllotment | null>(null);
   const [squadSearched, setSquadSearched] = useState(false);
   const [squadLoading, setSquadLoading] = useState(false);
+  const [qrUrl, setQrUrl] = useState('');
+
+  useEffect(() => {
+    if (!registration?.qrPayload) {
+      setQrUrl('');
+      return;
+    }
+    let active = true;
+    QRCode.toDataURL(registration.qrPayload, {
+      width: 220,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+    })
+      .then((url) => {
+        if (active) setQrUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrUrl('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [registration?.qrPayload]);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(formAuth, async (currentUser) => {
       setUser(currentUser);
-      if (currentUser?.email) {
+      if (currentUser?.email && currentUser.emailVerified) {
         const reg = await fetchCodeHeistRegistration(currentUser.email);
         if (reg) {
           setRegistration(reg);
           setSquadQuery(currentUser.email);
+        } else {
+          setRegistration(null);
         }
+      } else {
+        setRegistration(null);
+        setSquadResult(null);
+        setSquadSearched(false);
       }
     });
     return () => unsub();
@@ -111,10 +141,13 @@ export default function CodeHeistPage() {
 
   const handleSquadLookup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!squadQuery.trim()) return;
+    if (!squadQuery.trim() || !user?.emailVerified) return;
     setSquadLoading(true);
     setSquadSearched(true);
-    const res = await fetchAllottedSquad(squadQuery);
+    const allowedIds = registration
+      ? registration.members.flatMap((m) => [m.email || '', m.regNumber || ''])
+      : [];
+    const res = await fetchAllottedSquad(squadQuery, allowedIds);
     setSquadResult(res);
     setSquadLoading(false);
   };
@@ -173,9 +206,9 @@ export default function CodeHeistPage() {
     ctx.fillStyle = '#34d399';
     ctx.fillText(`CODE: ${registration.verificationCode}`, 360, 500);
 
-    // Draw QR code on the right
+    // Draw local QR code on the right without leaking payload to third-party servers
+    if (!qrUrl) return;
     const qrImg = new Image();
-    qrImg.crossOrigin = 'anonymous';
     qrImg.onload = () => {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(690, 140, 250, 250);
@@ -186,16 +219,8 @@ export default function CodeHeistPage() {
       link.href = canvas.toDataURL('image/png');
       link.click();
     };
-    qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
-      registration.qrPayload
-    )}`;
+    qrImg.src = qrUrl;
   };
-
-  const qrUrl = registration
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
-        registration.qrPayload
-      )}`
-    : '';
 
   const tierClass =
     registration?.ticketType === 'DUO'
@@ -494,11 +519,15 @@ export default function CodeHeistPage() {
               />
               <button
                 type="submit"
-                disabled={squadLoading}
+                disabled={squadLoading || !user?.emailVerified}
                 className="heist-btn-primary"
                 style={{ padding: '0.8rem 1.5rem', fontSize: '0.86rem' }}
               >
-                {squadLoading ? 'SEARCHING...' : 'FIND MY SQUAD'}
+                {squadLoading
+                  ? 'SEARCHING...'
+                  : !user?.emailVerified
+                    ? 'SIGN IN TO SEARCH'
+                    : 'FIND MY SQUAD'}
               </button>
             </form>
 

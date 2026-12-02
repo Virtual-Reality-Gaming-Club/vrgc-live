@@ -239,6 +239,51 @@
   pointer-events: none;
 }
 
+/* Continuous looping holographic sheen sweep across front and back pass faces */
+.passLoopShine {
+  position: absolute;
+  inset: -45%;
+  z-index: 8;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0) 34%,
+    rgba(255, 255, 255, 0.14) 44%,
+    rgba(255, 255, 255, 0.54) 50%,
+    rgba(255, 206, 238, 0.3) 54%,
+    rgba(255, 255, 255, 0.12) 60%,
+    rgba(255, 255, 255, 0) 68%
+  );
+  will-change: transform, opacity;
+  animation: passLoopShineSweep 2.1s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+}
+
+@keyframes passLoopShineSweep {
+  0% {
+    transform: translate3d(-95%, -20%, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  88% {
+    transform: translate3d(95%, 20%, 0);
+    opacity: 0.96;
+  }
+  94%,
+  100% {
+    transform: translate3d(95%, 20%, 0);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .passLoopShine {
+    animation-duration: 4.5s;
+    opacity: 0.45;
+  }
+}
+
 /* Subtle cursor glare on desktop mouse hover */
 .holoCursorGlare {
   position: absolute;

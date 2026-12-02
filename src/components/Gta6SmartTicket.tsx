@@ -695,7 +695,12 @@ export const Gta6SmartTicket: React.FC<Gta6SmartTicketProps> = ({
         </div>
       </div>
 
-      {interactiveOverlays && <div className={styles.holoCursorGlare} />}
+      {interactiveOverlays && (
+        <>
+          <div className={styles.passLoopShine} aria-hidden="true" />
+          <div className={styles.holoCursorGlare} />
+        </>
+      )}
     </>
   );
 
@@ -786,7 +791,12 @@ export const Gta6SmartTicket: React.FC<Gta6SmartTicketProps> = ({
         </div>
       </div>
 
-      {interactiveOverlays && <div className={styles.holoCursorGlare} />}
+      {interactiveOverlays && (
+        <>
+          <div className={styles.passLoopShine} aria-hidden="true" />
+          <div className={styles.holoCursorGlare} />
+        </>
+      )}
     </>
   );
 
