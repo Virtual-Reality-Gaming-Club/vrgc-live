@@ -65,6 +65,28 @@ export type PassStatusResult =
   | { status: 'not_found' }
   | { status: 'unavailable'; error: string };
 
+export type MemberGender = 'Male' | 'Female';
+
+export interface VrgcMemberPass {
+  registrationNumber: string;
+  name: string;
+  email: string;
+  team: string;
+  position: string;
+  gender: MemberGender;
+  photoUrl: string | null;
+  isBlocked?: boolean;
+  issuedAt: string;
+  verificationCode: string;
+  qrPayload: string;
+}
+
+export type MemberPassResult =
+  | { status: 'found'; member: VrgcMemberPass }
+  | { status: 'blocked'; email: string; reason?: string }
+  | { status: 'not_found' }
+  | { status: 'unavailable'; error: string };
+
 // Retained only for explicit reference; not used as a production fallback
 export const MOCK_SAMVITYA_BUYERS: SamvityaPassHolder[] = [];
 

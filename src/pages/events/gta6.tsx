@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Head from 'next/head';
-import Link from 'next/link';
+import { useRouter } from 'next/router';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
 import { motion } from 'motion/react';
@@ -10,12 +10,13 @@ import { formAuth } from '@/utils/firebase/client';
 import { GTA6_CAMPAIGN_CONFIG } from '@/config/gta6Campaign';
 import { useGta6Audio } from '@/context/Gta6AudioContext';
 import {
+  checkMemberPassStatus,
   checkUserPassStatus,
   fetchGta6EventMeta,
   signInWithOfficialGoogleEmail,
   signOutSamvityaSession,
 } from '@/services/samvityaService';
-import { Gta6EventMeta, PassStatusResult } from '@/types/samvitya';
+import { Gta6EventMeta, MemberPassResult, PassStatusResult } from '@/types/samvitya';
 import { deriveDisplayTicket } from '@/utils/gta6Ticket';
 import styles from '@/styles/Gta6Event.module.css';
 
@@ -162,6 +163,7 @@ function computeCameraRig(
 }
 
 export default function GTA6EventPage() {
+  const router = useRouter();
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [isLowPowerMode, setIsLowPowerMode] = useState(false);
   const [hasScrolled, setHasScrolled] = useState(false);
@@ -223,6 +225,7 @@ export default function GTA6EventPage() {
   const [eventMeta, setEventMeta] = useState<Gta6EventMeta | null>(null);
   const [passChecking, setPassChecking] = useState(false);
   const [passStatus, setPassStatus] = useState<PassStatusResult | null>(null);
+  const [memberStatus, setMemberStatus] = useState<MemberPassResult | null>(null);
 
   // Opening sequence: splash -> hardcut popup 2s Doomsday timer -> swipe down into timer block
   const advanceFromSplash = useCallback(() => {
@@ -719,8 +722,12 @@ export default function GTA6EventPage() {
   const refreshUserPassState = useCallback(async (email: string) => {
     setPassChecking(true);
     try {
-      const status = await checkUserPassStatus(email);
-      setPassStatus(status);
+      const [memberRes, passRes] = await Promise.all([
+        checkMemberPassStatus(email),
+        checkUserPassStatus(email),
+      ]);
+      setMemberStatus(memberRes);
+      setPassStatus(passRes);
     } finally {
       setPassChecking(false);
     }
@@ -740,6 +747,7 @@ export default function GTA6EventPage() {
       if (currentUser?.email) {
         await refreshUserPassState(currentUser.email);
       } else {
+        setMemberStatus(null);
         setPassStatus(null);
       }
     });
@@ -785,19 +793,23 @@ export default function GTA6EventPage() {
   const handleSignOut = async () => {
     setAuthError('');
     await signOutSamvityaSession();
+    setMemberStatus(null);
     setPassStatus(null);
   };
 
   // Persistent soundtrack audio is managed by Gta6AudioProvider in _app.tsx
 
+  // Prioritize verified VRGC Member Pass when signed-in Google email exists in `members`
+  const displayMemberPass = memberStatus?.status === 'found' ? memberStatus.member : null;
+
   // Derive read-only ticket object whenever user is issued or a verified SamVITya passholder
-  const displayTicket = deriveDisplayTicket(passStatus, eventMeta);
+  const displayTicket = displayMemberPass ? null : deriveDisplayTicket(passStatus, eventMeta);
 
   const heroRevealed = introPhase === 'minimizing' || introPhase === 'done';
 
   const heroCtaText = user
-    ? displayTicket
-      ? 'View your ticket'
+    ? displayMemberPass || displayTicket
+      ? 'View your pass'
       : 'Check ticket status'
     : authActionLoading
     ? 'Signing in...'
@@ -1207,11 +1219,15 @@ export default function GTA6EventPage() {
                         <span className={styles.statusText}>Checking</span>
                       ) : !user ? (
                         <span className={styles.statusText}>Signed Out</span>
+                      ) : displayMemberPass ? (
+                        <span className={`${styles.statusText} ${styles.statusTextSuccess}`}>
+                          VRGC Member Verified
+                        </span>
                       ) : displayTicket ? (
                         <span className={`${styles.statusText} ${styles.statusTextSuccess}`}>
                           Ticket Verified
                         </span>
-                      ) : passStatus?.status === 'unavailable' ? (
+                      ) : passStatus?.status === 'unavailable' || memberStatus?.status === 'unavailable' ? (
                         <span className={`${styles.statusText} ${styles.statusTextWarn}`}>
                           Unavailable
                         </span>
@@ -1248,9 +1264,6 @@ export default function GTA6EventPage() {
                           >
                             {authActionLoading ? 'Signing In...' : 'Sign in with Google'}
                           </button>
-                          <Link href="/events/gta6/ticket" className={styles.ctaGhost}>
-                            Open Ticket Release Page &rarr;
-                          </Link>
                         </div>
 
                         {authError && (
@@ -1273,23 +1286,41 @@ export default function GTA6EventPage() {
                           </button>
                         </div>
 
-                        {displayTicket && (
+                        {displayMemberPass && (
                           <div>
-                            <Gta6SmartTicket ticket={displayTicket} />
-                            <div style={{ marginTop: '1rem' }} className={styles.noPrint}>
-                              <Link href="/events/gta6/ticket" className={styles.ctaGhost}>
-                                Open Dedicated Ticket Window &rarr;
-                              </Link>
+                            <h3 className={styles.portalTitle}>VRGC Membership Verified</h3>
+                            <p className={styles.portalCopy}>
+                              <strong>{displayMemberPass.name}</strong> (
+                              {displayMemberPass.registrationNumber}) &bull;{' '}
+                              {displayMemberPass.team} &ndash; {displayMemberPass.position}
+                            </p>
+                            <div className={styles.ctaRow}>
+                              <button
+                                type="button"
+                                onClick={() => void router.push('/events/gta6/ticket?show=1')}
+                                className={styles.ctaPrimary}
+                              >
+                                Show Ticket
+                              </button>
                             </div>
                           </div>
                         )}
 
-                        {!displayTicket && passStatus?.status === 'not_found' && (
+                        {displayTicket && (
+                          <div>
+                            <Gta6SmartTicket ticket={displayTicket} />
+                          </div>
+                        )}
+
+                        {!displayMemberPass &&
+                          !displayTicket &&
+                          passStatus?.status !== 'unavailable' &&
+                          memberStatus?.status !== 'unavailable' && (
                           <div>
                             <h3 className={styles.portalTitle}>No Ticket Issued</h3>
                             <p className={styles.portalCopy}>
-                              No issued GTA VI session ticket or SamVITya passholder entry was found
-                              for <strong>{user.email}</strong>.
+                              No VRGC member record or SamVITya GTA VI session pass was found for{' '}
+                              <strong>{user.email}</strong>.
                             </p>
                             <button
                               type="button"
@@ -1301,7 +1332,10 @@ export default function GTA6EventPage() {
                           </div>
                         )}
 
-                        {passStatus?.status === 'unavailable' && (
+                        {!displayMemberPass &&
+                          !displayTicket &&
+                          (passStatus?.status === 'unavailable' ||
+                            memberStatus?.status === 'unavailable') && (
                           <div>
                             <h3 className={styles.portalTitle}>Pass Service Unavailable</h3>
                             <p className={styles.portalCopy}>
@@ -1311,7 +1345,11 @@ export default function GTA6EventPage() {
                               className={`${styles.alertNote} ${styles.alertError}`}
                               role="alert"
                             >
-                              {passStatus.error}
+                              {memberStatus?.status === 'unavailable'
+                                ? memberStatus.error
+                                : passStatus?.status === 'unavailable'
+                                  ? passStatus.error
+                                  : ''}
                             </div>
                             <div style={{ marginTop: '1.35rem' }}>
                               <button

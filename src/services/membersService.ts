@@ -178,60 +178,123 @@ function normalizeTeamKey(teamName: string): string[] {
   return keys.length > 0 ? keys : ["technical"];
 }
 
+const RAW_ASSETS_BASE =
+  'https://raw.githubusercontent.com/VRGC-vit/VRGCassets/main';
+
 // ── Main data-fetching function ────────────────────────────────────
 export async function fetchClubData() {
   try {
+    // ── Load asset manifests (local /assets + live GitHub raw fallback) ──
+    const localAssetFiles = new Set<string>();
+    const remoteAssetFiles = new Set<string>();
+
+    if (typeof window === 'undefined') {
+      try {
+        const fs = await import('fs');
+        const path = await import('path');
+        const manifestPaths = [
+          path.join(process.cwd(), 'public', 'assets', 'manifest.json'),
+          path.join(process.cwd(), 'public', 'manifest-assets.json'),
+        ];
+        for (const mp of manifestPaths) {
+          if (fs.existsSync(mp)) {
+            const parsed = JSON.parse(fs.readFileSync(mp, 'utf-8'));
+            (parsed.files || []).forEach((p: string) => {
+              if (/\.(webp|jpg|png)$/i.test(p)) localAssetFiles.add(p.trim());
+            });
+            if (localAssetFiles.size > 0) break;
+          }
+        }
+      } catch (_) {}
+    }
+
+    // Merge live GitHub raw manifest so new photos pushed to VRGCassets load even before redeploy
+    try {
+      const rawManifestRes = await withTimeout(
+        fetch(`${RAW_ASSETS_BASE}/manifest.json`),
+        2200
+      );
+      if (rawManifestRes && rawManifestRes.ok) {
+        const manifestData = await rawManifestRes.json();
+        (manifestData.files || []).forEach((p: string) => {
+          if (/\.(webp|jpg|png)$/i.test(p)) {
+            remoteAssetFiles.add(p.trim());
+          }
+        });
+      }
+    } catch (_) {}
+
+    // Prefer local /assets path when synced on disk; fallback to GitHub raw URL
+    const gitRegNoMap = new Map<string, string>(); // regNo -> resolved photoUrl
+    localAssetFiles.forEach((filePath) => {
+      const fileName = filePath.split('/').pop() || '';
+      const regNo = fileName.replace(/\.(webp|jpg|png)$/i, '').trim().toUpperCase();
+      if (regNo && !gitRegNoMap.has(regNo)) {
+        gitRegNoMap.set(regNo, `${ASSETS_BASE}/${filePath}`);
+      }
+    });
+    remoteAssetFiles.forEach((filePath) => {
+      const fileName = filePath.split('/').pop() || '';
+      const regNo = fileName.replace(/\.(webp|jpg|png)$/i, '').trim().toUpperCase();
+      if (regNo && !gitRegNoMap.has(regNo)) {
+        gitRegNoMap.set(regNo, `${RAW_ASSETS_BASE}/${filePath}`);
+      }
+    });
+
     // Read from vrgc-form — the real member registration DB
     const membersResult = await withTimeout(
-      getDocs(collection(formDb, "members")).catch((err) => {
-        console.error("Firestore (vrgc-form) fetch error:", err);
+      getDocs(collection(formDb, 'members')).catch((err) => {
+        console.error('Firestore (vrgc-form) fetch error:', err);
         return null;
       }),
       6000
     );
 
-    const rawMembers: any[] = membersResult
-      ? (membersResult as any).docs?.map((d: any) => ({
-          id: d.id,
-          ...d.data(),
-        })) ?? []
-      : [];
+    const rawMembers: any[] = (
+      membersResult
+        ? (membersResult as any).docs?.map((d: any) => ({
+            id: d.id,
+            ...d.data(),
+          })) ?? []
+        : []
+    ).filter((m: any) => m.isBlocked !== true);
 
     if (rawMembers.length === 0) {
-      console.warn("fetchClubData: no members returned from vrgc-form, using fallback.");
+      console.warn('fetchClubData: no members returned from vrgc-form, using fallback.');
     }
 
     // ── Build lookup by regNo ──────────────────────────────────────
     const memberByRegNo = new Map<string, any>();
     rawMembers.forEach((m) => {
-      const regNo = (m.registrationNumber || m.id || "").trim().toUpperCase();
+      const regNo = (m.registrationNumber || m.id || '').trim().toUpperCase();
       if (regNo) memberByRegNo.set(regNo, m);
     });
 
     // ── Leadership / Council ───────────────────────────────────────
     const leadership = rawMembers.filter(
       (m) =>
-        (m.team || "").toLowerCase().includes("leadership") ||
-        /(president|coordinator)/i.test(m.position || m.role || "")
+        (m.team || '').toLowerCase().includes('leadership') ||
+        /(president|coordinator)/i.test(m.position || m.role || '')
     );
 
     const council: CouncilMember[] = [];
     const seenIds = new Set<string>();
 
     leadership.forEach((m) => {
-      const regNo = (m.registrationNumber || m.id || "").trim().toUpperCase();
+      const regNo = (m.registrationNumber || m.id || '').trim().toUpperCase();
       if (!regNo || seenIds.has(regNo)) return;
       seenIds.add(regNo);
 
       council.push({
         id: regNo,
-        name: m.name || "Council Member",
-        role: m.position || m.role || "Executive Council",
-        tier: "EXECUTIVE COUNCIL",
-        team: m.team || "Leadership",
-        photoUrl: buildPhotoUrl(regNo, m.position || m.role || "", m.team || ""),
-        email: m.email || "",
-        bio: m.bio || m.description || "",
+        name: m.name || 'Council Member',
+        role: m.position || m.role || 'Executive Council',
+        tier: 'EXECUTIVE COUNCIL',
+        team: m.team || 'Leadership',
+        photoUrl:
+          gitRegNoMap.get(regNo) ||
+          buildPhotoUrl(regNo, m.position || m.role || '', m.team || ''),
+        bio: m.bio || m.description || '',
       });
     });
 
@@ -239,9 +302,9 @@ export async function fetchClubData() {
     council.sort((a, b) => {
       const score = (r: string) => {
         const lo = r.toLowerCase();
-        if (lo.includes("president")) return 10;
-        if (lo.includes("coordinator")) return 5;
-        if (lo.includes("lead")) return 3;
+        if (lo.includes('president')) return 10;
+        if (lo.includes('coordinator')) return 5;
+        if (lo.includes('lead')) return 3;
         return 1;
       };
       return score(b.role) - score(a.role);
@@ -259,11 +322,11 @@ export async function fetchClubData() {
     };
 
     rawMembers.forEach((m) => {
-      const position = m.position || m.role || "Member";
-      const teamStr = m.team || "";
+      const position = m.position || m.role || 'Member';
+      const teamStr = m.team || '';
 
       // Skip pure leadership members
-      if (teamStr.toLowerCase().includes("leadership")) return;
+      if (teamStr.toLowerCase().includes('leadership')) return;
 
       const isLead = /lead/i.test(position);
       const isMember =
@@ -273,8 +336,9 @@ export async function fetchClubData() {
         /co-lead/i.test(position);
       if (!isLead && !isMember) return;
 
-      const regNo = (m.registrationNumber || m.id || "").trim().toUpperCase();
-      const photoUrl = buildPhotoUrl(regNo, position, teamStr);
+      const regNo = (m.registrationNumber || m.id || '').trim().toUpperCase();
+      const photoUrl =
+        gitRegNoMap.get(regNo) || buildPhotoUrl(regNo, position, teamStr);
 
       // A member may belong to multiple comma/slash-separated teams
       const teamParts = teamStr.split(/[,/&]/).map((t: string) => t.trim());
@@ -289,17 +353,16 @@ export async function fetchClubData() {
           if (categoryMap[key].some((e) => e.id === regNo)) return; // dedupe
           categoryMap[key].push({
             id: regNo,
-            name: m.name || "Club Member",
+            name: m.name || 'Club Member',
             role: position,
-            tier: isLead ? "TEAM LEADERSHIP" : "CORE SQUAD",
-            team: t || key.replace(/_/g, " ").toUpperCase(),
+            tier: isLead ? 'TEAM LEADERSHIP' : 'CORE SQUAD',
+            team: t || key.replace(/_/g, ' ').toUpperCase(),
             weapon: `${(t || key).toUpperCase()} // ${position.toUpperCase()}`,
             photoUrl,
-            email: m.email || "",
             stats: {
-              s1: [isLead ? "LEADERSHIP" : "EXECUTION", isLead ? 96 : 90],
-              s2: ["TECHNICAL SKILL", 92],
-              s3: ["CONSISTENCY", 94],
+              s1: [isLead ? 'LEADERSHIP' : 'EXECUTION', isLead ? 96 : 90],
+              s2: ['TECHNICAL SKILL', 92],
+              s3: ['CONSISTENCY', 94],
             },
             bio:
               m.bio ||
@@ -319,92 +382,21 @@ export async function fetchClubData() {
       });
     });
 
-    // ── Drift Wall gallery: load registration numbers from local / hosted assets ──
-    const assetFilePaths = new Set<string>();
+    // ── Drift Wall gallery: prepare tiles from manifest regNos (exclude blocked members) ──
+    const galleryMembers = Array.from(gitRegNoMap.entries())
+      .filter(([regNo]) => memberByRegNo.get(regNo)?.isBlocked !== true)
+      .map(([regNo, photoUrl]) => {
+        const member = memberByRegNo.get(regNo);
 
-    // 1. Read directly from local filesystem in server environments
-    if (typeof window === "undefined") {
-      try {
-        const fs = await import("fs");
-        const path = await import("path");
-        const manifestPaths = [
-          path.join(process.cwd(), "public", "assets", "manifest.json"),
-          path.join(process.cwd(), "public", "manifest-assets.json"),
-        ];
-        for (const mp of manifestPaths) {
-          if (fs.existsSync(mp)) {
-            const parsed = JSON.parse(fs.readFileSync(mp, "utf-8"));
-            (parsed.files || []).forEach((p: string) => assetFilePaths.add(p.trim()));
-            if (assetFilePaths.size > 0) break;
-          }
-        }
-      } catch (_) {}
-    }
-
-    // 2. Fetch from local asset manifest via HTTP/fetch
-    if (assetFilePaths.size === 0) {
-      try {
-        const manifestUrl =
-          process.env.NEXT_PUBLIC_GITHUB_MANIFEST_URL || `${ASSETS_BASE}/manifest.json`;
-        const manifestRes = await withTimeout(fetch(manifestUrl), 2000);
-        if (manifestRes && manifestRes.ok) {
-          const manifestData = await manifestRes.json();
-          (manifestData.files || []).forEach((p: string) => {
-            if (/\.(webp|jpg|png)$/i.test(p)) {
-              assetFilePaths.add(p.trim());
-            }
-          });
-        }
-      } catch (_) {}
-    }
-
-    // 3. Optional fallback to GitHub Trees API only if configured in environment
-    if (assetFilePaths.size === 0 && process.env.NEXT_PUBLIC_GITHUB_API_URL) {
-      try {
-        const headers: Record<string, string> = { "User-Agent": "VRGC-NextJS" };
-        if (process.env.GITHUB_TOKEN) {
-          headers["Authorization"] = `Bearer ${process.env.GITHUB_TOKEN}`;
-        }
-        const treeRes = await withTimeout(
-          fetch(process.env.NEXT_PUBLIC_GITHUB_API_URL, { headers }),
-          2500
-        );
-        if (treeRes && treeRes.ok) {
-          const treeData = await treeRes.json();
-          (treeData.tree || []).forEach((f: any) => {
-            if (!f.path.endsWith("member-data.json") && /\.(webp|jpg|png)$/i.test(f.path)) {
-              assetFilePaths.add(f.path.trim());
-            }
-          });
-        }
-      } catch (_) {}
-    }
-
-    // ── Pipeline Step 1: Load all regn no from Git ──
-    const gitRegNoMap = new Map<string, string>(); // regNo -> filePath in Git
-    assetFilePaths.forEach((filePath) => {
-      const fileName = filePath.split("/").pop() || "";
-      const regNo = fileName.replace(/\.(webp|jpg|png)$/i, "").trim().toUpperCase();
-      if (regNo && !gitRegNoMap.has(regNo)) {
-        gitRegNoMap.set(regNo, filePath);
-      }
-    });
-
-    // ── Pipeline Step 2: Prepare tiles from those regn no ──
-    // ── Pipeline Step 3: Get details from the regn no ──
-    const galleryMembers = Array.from(gitRegNoMap.entries()).map(([regNo, filePath]) => {
-      // Get member details from the regn no via memberByRegNo
-      const member = memberByRegNo.get(regNo);
-
-      return {
-        id: regNo,
-        name: member?.name || regNo,
-        role: member?.position || member?.role || "Member",
-        team: cleanTeamName(member?.team),
-        bio: member?.bio || member?.description || "",
-        photoUrl: `${ASSETS_BASE}/${filePath}`,
-      };
-    });
+        return {
+          id: regNo,
+          name: member?.name || regNo,
+          role: member?.position || member?.role || 'Member',
+          team: cleanTeamName(member?.team),
+          bio: member?.bio || member?.description || '',
+          photoUrl,
+        };
+      });
 
     return {
       council: council.length > 0 ? council : defaultCouncilMembers,

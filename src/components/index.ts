@@ -10,3 +10,4 @@ export { RadioDial } from './RadioDial';
 export { StaggeredMenu } from './StaggeredMenu';
 export { PageTransitionLoader } from './PageTransitionLoader';
 export { Gta6SmartTicket } from './Gta6SmartTicket';
+export { Gta6MemberTicket } from './Gta6MemberTicket';

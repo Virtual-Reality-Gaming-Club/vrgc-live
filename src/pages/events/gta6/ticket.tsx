@@ -1,61 +1,52 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { BlurText, Gta6SmartTicket } from '@/components';
+import { BlurText, Gta6MemberTicket } from '@/components';
 import { useGta6Audio } from '@/context/Gta6AudioContext';
+import { useMemberPassReveal } from '@/hooks/useMemberPassReveal';
 import { formAuth } from '@/utils/firebase/client';
 import {
-  checkUserPassStatus,
-  fetchGta6EventMeta,
+  checkMemberPassStatus,
   signInWithOfficialGoogleEmail,
   signOutSamvityaSession,
 } from '@/services/samvityaService';
-import { Gta6EventMeta, PassStatusResult, TicketCharacterEdition } from '@/types/samvitya';
-import { deriveDisplayTicket, MOCK_TEST_TICKETS } from '@/utils/gta6Ticket';
+import { MemberPassResult } from '@/types/samvitya';
 import styles from '@/styles/Gta6TicketRelease.module.css';
 
-const ALLOW_LOCAL_TEST_PREVIEW = process.env.NODE_ENV === 'development';
-
 export default function Gta6TicketReleasePage() {
+  const router = useRouter();
   const { isMusicPlaying, toggleMusic } = useGta6Audio();
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  // Dev-only testing state so mock tickets render immediately without altering production Firebase flows
-  const [isTestPreview, setIsTestPreview] = useState(ALLOW_LOCAL_TEST_PREVIEW);
-  const [testVariant, setTestVariant] = useState<TicketCharacterEdition>('jason');
+  const [memberChecking, setMemberChecking] = useState(false);
+  const [memberStatus, setMemberStatus] = useState<MemberPassResult | null>(null);
 
-  const [eventMeta, setEventMeta] = useState<Gta6EventMeta | null>(null);
-  const [passChecking, setPassChecking] = useState(false);
-  const [passStatus, setPassStatus] = useState<PassStatusResult | null>(null);
-
-  const refreshPass = useCallback(async (email: string) => {
-    setPassChecking(true);
+  const refreshMemberPass = useCallback(async (email: string) => {
+    setMemberChecking(true);
     try {
-      const res = await checkUserPassStatus(email);
-      setPassStatus(res);
+      const res = await checkMemberPassStatus(email);
+      setMemberStatus(res);
     } finally {
-      setPassChecking(false);
+      setMemberChecking(false);
     }
   }, []);
 
   useEffect(() => {
     let active = true;
-    fetchGta6EventMeta().then((meta) => {
-      if (active) setEventMeta(meta);
-    });
 
     const unsub = onAuthStateChanged(formAuth, async (currentUser) => {
       if (!active) return;
       setUser(currentUser);
       setAuthReady(true);
       if (currentUser?.email) {
-        await refreshPass(currentUser.email);
+        await refreshMemberPass(currentUser.email);
       } else {
-        setPassStatus(null);
+        setMemberStatus(null);
       }
     });
 
@@ -63,14 +54,14 @@ export default function Gta6TicketReleasePage() {
       active = false;
       unsub();
     };
-  }, [refreshPass]);
+  }, [refreshMemberPass]);
 
   const handleSignIn = async () => {
     setAuthError('');
     setAuthLoading(true);
     try {
       const { userEmail } = await signInWithOfficialGoogleEmail();
-      await refreshPass(userEmail);
+      await refreshMemberPass(userEmail);
     } catch (err: unknown) {
       const firebaseErr = err as { code?: string; message?: string };
       if (firebaseErr?.code === 'auth/popup-closed-by-user') {
@@ -86,21 +77,27 @@ export default function Gta6TicketReleasePage() {
   const handleSignOut = async () => {
     setAuthError('');
     await signOutSamvityaSession();
-    setPassStatus(null);
+    setMemberStatus(null);
   };
 
-  const displayTicket =
-    ALLOW_LOCAL_TEST_PREVIEW && isTestPreview
-      ? MOCK_TEST_TICKETS[testVariant]
-      : deriveDisplayTicket(passStatus, eventMeta);
+  const displayMember = memberStatus?.status === 'found' ? memberStatus.member : null;
+  const { bakedAssets, awaitingReveal, ticketVisible, showTicket } =
+    useMemberPassReveal(displayMember);
+
+  // If navigated from /events/gta6 "Show Ticket" button, trigger the ticket reveal directly
+  useEffect(() => {
+    if (router.isReady && router.query.show === '1' && displayMember && !ticketVisible) {
+      showTicket();
+    }
+  }, [router.isReady, router.query.show, displayMember, ticketVisible, showTicket]);
 
   return (
     <>
       <Head>
-        <title>Smart Ticket Release — GTA VI | SamVITya 2026 | VRGC VIT Bhopal</title>
+        <title>VRGC Member Pass — GTA VI | SamVITya 2026 | VRGC VIT Bhopal</title>
         <meta
           name="description"
-          content="Access your interactive 3D GTA VI playing session pass for SamVITya 2026 at Gaming Lab LC-005, VIT Bhopal. Supports 2-page Front & Back print with oversized verification QR."
+          content="Sign in with your Google account to verify your VRGC membership and load your SamVITya 2026 GTA VI Member Pass with portrait photo and verification QR."
         />
       </Head>
 
@@ -128,13 +125,33 @@ export default function Gta6TicketReleasePage() {
                 aria-pressed={isMusicPlaying}
               >
                 {isMusicPlaying ? (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
                     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                     <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
                     <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
                   </svg>
                 ) : (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
                     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                     <line x1="23" y1="9" x2="17" y2="15" />
                     <line x1="17" y1="9" x2="23" y2="15" />
@@ -155,7 +172,7 @@ export default function Gta6TicketReleasePage() {
 
           <header className={`${styles.heroHeader} ${styles.noPrint}`}>
             <span className={styles.eyebrow}>
-              SamVITya 2026 &bull; Gaming Lab LC-005
+              VRGC Members Pass &bull; SamVITya 2026 &bull; Gaming Lab LC-005
             </span>
             <h1 className={styles.pageTitle}>
               <BlurText
@@ -171,83 +188,26 @@ export default function Gta6TicketReleasePage() {
               <span className={styles.titleRoman}>VI</span>
             </h1>
             <p className={styles.leadCopy}>
-              Session Pass &bull; 4th &ndash; 6th December
+              VRGC Members Only Access &bull; 4th &ndash; 6th December
             </p>
           </header>
 
           <section className={styles.windowSurface} aria-label="Smart Pass Release Window">
-            {ALLOW_LOCAL_TEST_PREVIEW && (
-              <div className={`${styles.testToolbar} ${styles.noPrint}`}>
-                <div className={styles.testVariantRow}>
-                  {isTestPreview ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setTestVariant('jason')}
-                        className={`${styles.testTabBtn} ${
-                          testVariant === 'jason' ? styles.testTabActive : ''
-                        }`}
-                      >
-                        Male Solo
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTestVariant('lucia')}
-                        className={`${styles.testTabBtn} ${
-                          testVariant === 'lucia' ? styles.testTabActive : ''
-                        }`}
-                      >
-                        Female Solo
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTestVariant('duo')}
-                        className={`${styles.testTabBtn} ${
-                          testVariant === 'duo' ? styles.testTabActive : ''
-                        }`}
-                      >
-                        Duo / Double Run
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsTestPreview(false)}
-                        className={styles.testTabBtn}
-                      >
-                        Google Auth
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setIsTestPreview(true)}
-                      className={`${styles.testTabBtn} ${styles.testTabActive}`}
-                    >
-                      Preview Mock Pass
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {ALLOW_LOCAL_TEST_PREVIEW && isTestPreview && displayTicket && (
-              <Gta6SmartTicket ticket={displayTicket} />
-            )}
-
-            {!(ALLOW_LOCAL_TEST_PREVIEW && isTestPreview) && (!authReady || passChecking) && (
+            {(!authReady || memberChecking) && (
               <div className={styles.authBox}>
-                <h2 className={styles.authTitle}>Checking Pass</h2>
+                <h2 className={styles.authTitle}>Checking VRGC Member Registry</h2>
                 <p className={styles.authCopy}>
-                  Verifying your registration with VRGC SamVITya.
+                  Verifying your Google account against the official VRGC members table.
                 </p>
               </div>
             )}
 
-            {!(ALLOW_LOCAL_TEST_PREVIEW && isTestPreview) && authReady && !passChecking && !user && (
+            {authReady && !memberChecking && !user && (
               <div className={styles.authBox}>
-                <h2 className={styles.authTitle}>Sign In For Your Pass</h2>
+                <h2 className={styles.authTitle}>VRGC Member Sign-In</h2>
                 <p className={styles.authCopy}>
-                  Sign in with your registered Google account to view your PS5 station, slot time,
-                  and entry QR.
+                  Sign in with your VRGC Google email to verify membership and unlock your
+                  SamVITya GTA VI Member Pass.
                 </p>
                 <button
                   type="button"
@@ -265,7 +225,7 @@ export default function Gta6TicketReleasePage() {
               </div>
             )}
 
-            {!(ALLOW_LOCAL_TEST_PREVIEW && isTestPreview) && authReady && !passChecking && user && (
+            {authReady && !memberChecking && user && (
               <div>
                 <div className={`${styles.accountRow} ${styles.noPrint}`}>
                   <div>
@@ -277,38 +237,73 @@ export default function Gta6TicketReleasePage() {
                   </button>
                 </div>
 
-                {displayTicket && <Gta6SmartTicket ticket={displayTicket} />}
-
-                {!displayTicket && passStatus?.status === 'not_found' && (
+                {displayMember && !ticketVisible && (
                   <div className={styles.authBox}>
-                    <h2 className={styles.authTitle}>No Pass Issued For This Email</h2>
+                    <h2 className={styles.authTitle}>VRGC Membership Verified</h2>
                     <p className={styles.authCopy}>
-                      No verified SamVITya GTA VI ticket was found for{' '}
-                      <strong>{user.email}</strong>. Sign in with the email used on VTOP or contact
-                      VRGC coordinators at Gaming Lab LC-005.
+                      <strong>{displayMember.name}</strong> ({displayMember.registrationNumber}) &bull;{' '}
+                      {displayMember.team} &ndash; {displayMember.position}
                     </p>
                     <button
                       type="button"
-                      onClick={() => user.email && refreshPass(user.email)}
-                      className={styles.ctaGhost}
+                      onClick={showTicket}
+                      disabled={awaitingReveal}
+                      className={styles.ctaBtn}
                     >
-                      Refresh Pass Check
+                      {awaitingReveal ? 'Preparing Pass...' : 'Show Ticket'}
                     </button>
                   </div>
                 )}
 
-                {passStatus?.status === 'unavailable' && (
+                {displayMember && ticketVisible && (
+                  <Gta6MemberTicket
+                    member={displayMember}
+                    prebakedAssets={bakedAssets}
+                  />
+                )}
+
+                {!displayMember && memberStatus?.status === 'not_found' && (
                   <div className={styles.authBox}>
-                    <h2 className={styles.authTitle}>Pass Verification Offline</h2>
+                    <h2 className={styles.authTitle}>Not Found in VRGC Members</h2>
                     <p className={styles.authCopy}>
-                      Unable to connect to the ticket verification service right now.
+                      No active member entry was found for <strong>{user.email}</strong> in the VRGC
+                      members database. Member pass loading is currently open to club members only
+                      &mdash; please sign in with your registered club Google email.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => user.email && refreshMemberPass(user.email)}
+                      className={styles.ctaGhost}
+                    >
+                      Refresh Member Check
+                    </button>
+                  </div>
+                )}
+
+                {memberStatus?.status === 'blocked' && (
+                  <div className={styles.authBox}>
+                    <h2 className={styles.authTitle}>Member Pass Unavailable</h2>
+                    <p className={styles.authCopy}>
+                      The member record for <strong>{memberStatus.email}</strong> is currently
+                      marked inactive
+                      {memberStatus.reason ? ` (${memberStatus.reason})` : ''}. Contact VRGC leads
+                      for assistance.
+                    </p>
+                  </div>
+                )}
+
+                {memberStatus?.status === 'unavailable' && (
+                  <div className={styles.authBox}>
+                    <h2 className={styles.authTitle}>Members Registry Offline</h2>
+                    <p className={styles.authCopy}>
+                      Unable to connect to the VRGC Firestore members service right now.
                     </p>
                     <div className={styles.alertError} role="alert">
-                      {passStatus.error}
+                      {memberStatus.error}
                     </div>
                     <button
                       type="button"
-                      onClick={() => user.email && refreshPass(user.email)}
+                      onClick={() => user.email && refreshMemberPass(user.email)}
                       className={styles.ctaGhost}
                     >
                       Retry Verification

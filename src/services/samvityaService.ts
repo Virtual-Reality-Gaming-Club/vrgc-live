@@ -10,9 +10,18 @@ import {
   GeneratedGtaTicket,
   Gta6SessionSlot,
   Gta6EventMeta,
+  MemberPassResult,
   PassStatusResult,
   TicketCharacterEdition,
+  VrgcMemberPass,
 } from '@/types/samvitya';
+import {
+  buildMemberQrPayload,
+  buildMemberVerificationCode,
+  normalizeMemberGender,
+  VRGC_ASSETS_MANIFEST_URL,
+  VRGC_ASSETS_RAW_BASE,
+} from '@/utils/vrgcMemberPass';
 
 function pickString(data: Record<string, unknown>, keys: string[]): string | undefined {
   for (const key of keys) {
@@ -34,6 +43,74 @@ export const SAMVITYA_BUYERS_COLLECTION = 'samvitya_passholders';
 export const GTA6_TICKETS_COLLECTION = 'gta6_event_tickets';
 export const GTA6_SESSIONS_COLLECTION = 'gta6_sessions';
 export const EVENTS_COLLECTION = 'events';
+export const MEMBERS_COLLECTION = 'members';
+
+function getVerifiedSessionEmail(userEmail: string): string | null {
+  const cleanEmail = userEmail.trim().toLowerCase();
+  const activeUser = formAuth.currentUser;
+  if (
+    !cleanEmail ||
+    !activeUser?.email ||
+    !activeUser.emailVerified ||
+    activeUser.email.toLowerCase() !== cleanEmail
+  ) {
+    return null;
+  }
+  return cleanEmail;
+}
+
+let cachedAssetFilesPromise: Promise<string[]> | null = null;
+
+async function getMemberAssetManifestFiles(): Promise<string[]> {
+  if (!cachedAssetFilesPromise) {
+    cachedAssetFilesPromise = (async () => {
+      try {
+        const res = await fetch(VRGC_ASSETS_MANIFEST_URL);
+        if (!res.ok) return [];
+        const data = (await res.json()) as { files?: unknown };
+        if (!Array.isArray(data.files)) return [];
+        return data.files.filter(
+          (entry): entry is string =>
+            typeof entry === 'string' && /\.(webp|png|jpe?g)$/i.test(entry)
+        );
+      } catch {
+        return [];
+      }
+    })();
+  }
+  const files = await cachedAssetFilesPromise;
+  if (files.length === 0) {
+    cachedAssetFilesPromise = null;
+  }
+  return files;
+}
+
+async function resolveMemberPhotoUrl(
+  regNumber: string,
+  explicitPhotoUrl?: string
+): Promise<string | null> {
+  const cleanRegLower = regNumber.trim().toLowerCase();
+  if (cleanRegLower) {
+    const files = await getMemberAssetManifestFiles();
+    const matchedPath = files.find((filePath) => {
+      const fileName = filePath.split('/').pop()?.toLowerCase() || '';
+      const stem = fileName.replace(/\.(webp|png|jpe?g)$/i, '');
+      return stem === cleanRegLower;
+    });
+    if (matchedPath) {
+      return `${VRGC_ASSETS_RAW_BASE}/${matchedPath.replace(/^\/+/, '')}`;
+    }
+  }
+
+  if (
+    explicitPhotoUrl &&
+    /^https?:\/\//i.test(explicitPhotoUrl.trim())
+  ) {
+    return explicitPhotoUrl.trim();
+  }
+
+  return null;
+}
 
 /**
  * Triggers Firebase Google Sign-In popup on vrgc-form.
@@ -126,14 +203,8 @@ export async function fetchGta6Sessions(): Promise<Gta6SessionSlot[]> {
  * Never falls back to mock records or local-only fake states.
  */
 export async function checkUserPassStatus(userEmail: string): Promise<PassStatusResult> {
-  const cleanEmail = userEmail.trim().toLowerCase();
-  const activeUser = formAuth.currentUser;
-  if (
-    !cleanEmail ||
-    !activeUser?.email ||
-    !activeUser.emailVerified ||
-    activeUser.email.toLowerCase() !== cleanEmail
-  ) {
+  const cleanEmail = getVerifiedSessionEmail(userEmail);
+  if (!cleanEmail) {
     return { status: 'not_found' };
   }
 
@@ -226,5 +297,92 @@ export async function checkUserPassStatus(userEmail: string): Promise<PassStatus
     return { status: 'not_found' };
   } catch {
     return { status: 'unavailable', error: 'Unable to reach the pass verification service.' };
+  }
+}
+
+/**
+ * Checks vrgc-form Firestore `members` collection for the signed-in Google account.
+ * Rejects blocked records and resolves member portrait from VRGCassets manifest.
+ */
+export async function checkMemberPassStatus(userEmail: string): Promise<MemberPassResult> {
+  const cleanEmail = getVerifiedSessionEmail(userEmail);
+  if (!cleanEmail) {
+    return { status: 'not_found' };
+  }
+
+  try {
+    const membersRef = collection(formDb, MEMBERS_COLLECTION);
+    const exactQuery = query(membersRef, where('email', '==', cleanEmail));
+    const exactSnap = await getDocs(exactQuery);
+
+    let matchedData: Record<string, unknown> | null = exactSnap.empty
+      ? null
+      : (exactSnap.docs[0].data() as Record<string, unknown>);
+
+    // Case-insensitive fallback over the club members table when Firestore casing differs
+    if (!matchedData) {
+      const allMembersSnap = await getDocs(membersRef);
+      const caseMatch = allMembersSnap.docs.find((docItem) => {
+        const docEmail = pickString(docItem.data() as Record<string, unknown>, [
+          'email',
+          'userEmail',
+        ]);
+        return docEmail?.toLowerCase() === cleanEmail;
+      });
+      if (caseMatch) {
+        matchedData = caseMatch.data() as Record<string, unknown>;
+      }
+    }
+
+    if (!matchedData) {
+      return { status: 'not_found' };
+    }
+
+    if (matchedData.isBlocked === true) {
+      return {
+        status: 'blocked',
+        email: cleanEmail,
+        reason: pickString(matchedData, ['blockReason', 'blockedReason']),
+      };
+    }
+
+    const registrationNumber = (
+      pickString(matchedData, ['registrationNumber', 'regNumber', 'regNo']) || ''
+    ).toUpperCase();
+    const name = pickString(matchedData, ['name', 'fullName', 'userName']) || 'VRGC Member';
+    const email = pickString(matchedData, ['email', 'userEmail']) || cleanEmail;
+    const team = pickString(matchedData, ['team', 'Team']) || 'VRGC Core';
+    const position = pickString(matchedData, ['position', 'Position', 'role']) || 'Member';
+    const gender = normalizeMemberGender(matchedData.gender ?? matchedData.Gender);
+    const explicitPhotoUrl = pickString(matchedData, ['photoUrl', 'avatarUrl']);
+    const photoUrl = await resolveMemberPhotoUrl(registrationNumber, explicitPhotoUrl);
+    const verificationCode = buildMemberVerificationCode(registrationNumber);
+    const issuedRaw = matchedData.updatedAt ?? matchedData.createdAt;
+    const issuedAt =
+      issuedRaw &&
+      typeof (issuedRaw as { toDate?: () => Date }).toDate === 'function'
+        ? (issuedRaw as { toDate: () => Date }).toDate().toISOString()
+        : new Date().toISOString();
+
+    const member: VrgcMemberPass = {
+      registrationNumber,
+      name,
+      email,
+      team,
+      position,
+      gender,
+      photoUrl,
+      isBlocked: false,
+      issuedAt,
+      verificationCode,
+      qrPayload: buildMemberQrPayload({ registrationNumber }),
+    };
+
+    return { status: 'found', member };
+  } catch {
+    return {
+      status: 'unavailable',
+      error: 'Unable to reach the VRGC members registry right now.',
+    };
   }
 }
