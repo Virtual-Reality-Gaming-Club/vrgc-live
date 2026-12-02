@@ -462,57 +462,62 @@
 }
 
 .storyBeatBand {
-  min-height: 115svh;
+  min-height: 86svh;
   display: flex;
   align-items: center;
   padding: clamp(5rem, 10vh, 7.5rem) 0;
   contain: layout style;
-  background: linear-gradient(
-    90deg,
-    rgba(5, 8, 15, 0.72),
-    rgba(5, 8, 15, 0.24) 54%,
-    rgba(5, 8, 15, 0.67)
-  );
-  scroll-margin-top: 86px;
-}
-
-.storyBeatLayout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
-  column-gap: clamp(2rem, 6vw, 6rem);
-  row-gap: clamp(3.5rem, 15svh, 9rem);
+  background: radial-gradient(ellipse at center, rgba(5, 8, 15, 0.84), rgba(5, 8, 15, 0.22) 76%);
 }
 
 .storyBeatInner {
-  max-width: 720px;
-  width: 100%;
-  min-width: 0;
-  will-change: transform, opacity;
+  --beat-accent: #ffad88;
+  max-width: 60rem;
+  margin-inline: auto;
+  padding-block: clamp(1.75rem, 4vw, 3rem);
+  border-block: 1px solid rgba(246, 240, 230, 0.28);
+  text-align: center;
+}
+
+.storyBeatBand:nth-child(even) .storyBeatInner {
+  --beat-accent: #a3e2ef;
 }
 
 .beatEyebrow {
   font-family: var(--font-mono);
-  font-size: 0.76rem;
+  font-size: 0.875rem;
   font-weight: 700;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--c-sunset);
-  margin-bottom: 0.75rem;
+  color: var(--beat-accent);
+  margin: 0 0 clamp(0.85rem, 2vw, 1.5rem);
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
 }
 
 .beatHeading {
   font-family: var(--font-pricedown);
-  font-size: clamp(2.3rem, 5.85vw, 4.95rem);
+  font-size: clamp(2.75rem, 8vw, 7.5rem);
   font-weight: 400;
   line-height: 0.96;
   letter-spacing: 0.01em;
   color: var(--c-ivory);
-  margin: 0 0 1rem;
+  margin: 0 0 clamp(1.15rem, 2.5vw, 2rem);
   overflow-wrap: break-word;
   text-shadow:
     0 3px 0 rgba(5, 8, 15, 0.9),
     0 12px 32px rgba(0, 0, 0, 0.88);
+}
+
+.beatAccent {
+  display: block;
+  color: var(--beat-accent);
+}
+
+.beatDetail {
+  color: var(--c-ivory);
+  font-size: clamp(1.125rem, 2vw, 1.6rem);
+  line-height: 1.25;
+  margin: 0 0 0.5rem;
 }
 
 .beatBody {
@@ -520,29 +525,8 @@
   line-height: 1.62;
   color: var(--c-sand);
   max-width: 44ch;
-  margin: 0;
+  margin: 0 auto;
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92);
-}
-
-.beatAside {
-  grid-column: 2;
-  grid-row: 2;
-  text-align: right;
-}
-
-.beatAsideHeading {
-  font-family: var(--font-pricedown);
-  font-size: clamp(2.125rem, 4.15vw, 3.85rem);
-  font-weight: 400;
-  line-height: 1;
-  color: #ffba9c;
-  margin: 0 0 0.75rem;
-  text-shadow: 0 3px 0 rgba(5, 8, 15, 0.9), 0 8px 24px rgba(0, 0, 0, 0.85);
-}
-
-.beatAside .beatBody {
-  max-width: 32ch;
-  margin-left: auto;
 }
 
 /* Closing Section of 1st Half: TV Reappears & Vice Closing Elements Emerge Below It */
@@ -1260,21 +1244,12 @@
         rgba(5, 8, 15, 0.98) 100%
       );
   }
-
-  .storyBeatBand {
-    min-height: 100svh;
-    padding: clamp(5rem, 9vh, 6.5rem) 0 clamp(4rem, 8vh, 5.5rem);
-  }
 }
 
 @media (max-width: 768px) {
-  .storyBeatLayout {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 2rem;
-  }
-
-  .beatAside {
-    grid-column: 1;
+  .storyBeatBand {
+    min-height: 72svh;
+    padding: clamp(3.5rem, 8svh, 5rem) 0;
   }
 
   .factRow {

@@ -41,6 +41,37 @@ const UNSET_COUNTDOWN: CountdownSnapshot = {
   seconds: 0,
 };
 
+const STORY_BEATS = [
+  {
+    label: 'SamVITya 2026',
+    title: 'GTA VI at',
+    accent: 'VIT Bhopal',
+    detail: '4–6 December 2026',
+    copy: 'The Virtual Reality & Gaming Club brings timed Grand Theft Auto VI sessions to SamVITya.',
+  },
+  {
+    label: 'In the game',
+    title: 'Vice City',
+    accent: '& beyond',
+    detail: 'Explore Leonida',
+    copy: 'Take to the open streets of Leonida during your console session.',
+  },
+  {
+    label: 'Gaming Lab LC-005',
+    title: 'Play on',
+    accent: 'PS5',
+    detail: 'Session lengths',
+    copy: 'Solo runs for 35 minutes, Duo for 40 minutes, and Double Run for 80 minutes.',
+  },
+  {
+    label: 'Entry and check-in',
+    title: 'Your',
+    accent: 'session pass',
+    detail: 'Bring your pass to LC-005',
+    copy: 'Sign in with Google to view your official SamVITya session pass.',
+  },
+];
+
 function smoothstep(edge0: number, edge1: number, value: number): number {
   const t = Math.max(0, Math.min(1, (value - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
@@ -157,11 +188,6 @@ export default function GTA6EventPage() {
   const outroFadeRef = useRef<HTMLDivElement | null>(null);
   const heroTitleRef = useRef<HTMLHeadingElement | null>(null);
   const progressFillRef = useRef<HTMLDivElement | null>(null);
-  const storyBeatsRef = useRef<HTMLElement | null>(null);
-  const beat1Ref = useRef<HTMLDivElement | null>(null);
-  const beat2Ref = useRef<HTMLDivElement | null>(null);
-  const beat3Ref = useRef<HTMLDivElement | null>(null);
-  const beat4Ref = useRef<HTMLDivElement | null>(null);
 
   // Second half: sticky Trailer 2 background behind brief & ticket portal
   const trailerTwoStageRef = useRef<HTMLDivElement | null>(null);
@@ -533,29 +559,6 @@ export default function GTA6EventPage() {
     }
 
     const ctx = gsap.context(() => {
-      [beat1Ref.current, beat2Ref.current, beat3Ref.current, beat4Ref.current].forEach(
-        (beat, index) => {
-          if (!beat) return;
-          const xStart = isLowPowerMode ? 0 : index % 2 === 0 ? -18 : 18;
-          gsap.fromTo(
-            beat,
-            { x: xStart, y: 14, force3D: true },
-            {
-              x: 0,
-              y: 0,
-              force3D: true,
-              duration: isLowPowerMode ? 0.45 : 0.65,
-              ease: 'power3.out',
-              scrollTrigger: {
-                trigger: beat,
-                start: 'top 88%',
-                toggleActions: 'play none none reverse',
-              },
-            }
-          );
-        }
-      );
-
       if (!isLowPowerMode && trailerTwoStageRef.current && trailerTwoCameraRef.current) {
         gsap.fromTo(
           trailerTwoCameraRef.current,
@@ -1003,151 +1006,21 @@ export default function GTA6EventPage() {
               </div>
             </section>
 
-            {/* Scene 2: Four Slow-Motion Story Beats Over Camera-Zoomed Trailer 1 Frames */}
-            <section
-              ref={storyBeatsRef}
-              className={styles.storyBeatsFlow}
-              aria-label="Trailer I Scroll Story"
-            >
-              <div className={styles.storyBeatBand}>
-                <div className={`${styles.container} ${styles.storyBeatLayout}`}>
-                  <div ref={beat1Ref} className={styles.storyBeatInner}>
-                    <div className={styles.beatEyebrow}>01 &bull; SamVITya 2026</div>
-                    <ScrollFloat
-                      as="h2"
-                      containerClassName={styles.beatHeading}
-                      scrollStart="top 84%"
-                      scrollEnd="bottom 14%"
-                      animationDuration={0.35}
-                      stagger={0.008}
-                    >
-                      samvitya arrives at vit bhopal
-                    </ScrollFloat>
-                    <BlurText
-                      text="VRGC brings Grand Theft Auto VI playing sessions to VIT Bhopal."
-                      delay={10}
-                      animateBy="words"
-                      direction="bottom"
-                      stepDuration={0.14}
-                      threshold={0.1}
-                      animationFrom={{ opacity: 0.15, y: 10 }}
-                      className={styles.beatBody}
-                    />
-                  </div>
-                  <div className={styles.beatAside}>
-                    <p className={styles.beatEyebrow}>Event dates</p>
-                    <h3 className={styles.beatAsideHeading}>4–6 December</h3>
-                    <p className={styles.beatBody}>
-                      Three days of GTA VI sessions at SamVITya 2026, hosted by VRGC.
-                    </p>
+            <section className={styles.storyBeatsFlow} aria-label="GTA VI at SamVITya">
+              {STORY_BEATS.map(({ label, title, accent, detail, copy }) => (
+                <div key={label} className={styles.storyBeatBand}>
+                  <div className={styles.container}>
+                    <div className={styles.storyBeatInner}>
+                      <p className={styles.beatEyebrow}>{label}</p>
+                      <h2 className={styles.beatHeading}>
+                        {title} <span className={styles.beatAccent}>{accent}</span>
+                      </h2>
+                      <p className={styles.beatDetail}>{detail}</p>
+                      <p className={styles.beatBody}>{copy}</p>
+                    </div>
                   </div>
                 </div>
-              </div>
-
-              <div className={styles.storyBeatBand}>
-                <div className={`${styles.container} ${styles.storyBeatLayout}`}>
-                  <div ref={beat2Ref} className={styles.storyBeatInner}>
-                    <div className={styles.beatEyebrow}>02 &bull; Leonida</div>
-                    <ScrollFloat
-                      as="h2"
-                      containerClassName={styles.beatHeading}
-                      scrollStart="top 84%"
-                      scrollEnd="bottom 14%"
-                      animationDuration={0.35}
-                      stagger={0.008}
-                    >
-                      vice city &amp; beyond
-                    </ScrollFloat>
-                    <BlurText
-                      text="Explore the open streets of Leonida across timed console sessions at SamVITya."
-                      delay={10}
-                      animateBy="words"
-                      direction="bottom"
-                      stepDuration={0.14}
-                      threshold={0.1}
-                      animationFrom={{ opacity: 0.15, y: 10 }}
-                      className={styles.beatBody}
-                    />
-                  </div>
-                  <div className={styles.beatAside}>
-                    <p className={styles.beatEyebrow}>Where to play</p>
-                    <h3 className={styles.beatAsideHeading}>Gaming Lab LC-005</h3>
-                    <p className={styles.beatBody}>
-                      Head to the VIT Bhopal gaming lab for your timed console session.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className={styles.storyBeatBand}>
-                <div className={`${styles.container} ${styles.storyBeatLayout}`}>
-                  <div ref={beat3Ref} className={styles.storyBeatInner}>
-                    <div className={styles.beatEyebrow}>03 &bull; Gaming Lab LC-005</div>
-                    <ScrollFloat
-                      as="h2"
-                      containerClassName={styles.beatHeading}
-                      scrollStart="top 84%"
-                      scrollEnd="bottom 14%"
-                      animationDuration={0.35}
-                      stagger={0.008}
-                    >
-                      dedicated ps5 stations
-                    </ScrollFloat>
-                    <BlurText
-                      text="Solo, Duo, and Double Run slots hosted by VRGC with verified pass check-in."
-                      delay={10}
-                      animateBy="words"
-                      direction="bottom"
-                      stepDuration={0.14}
-                      threshold={0.1}
-                      animationFrom={{ opacity: 0.15, y: 10 }}
-                      className={styles.beatBody}
-                    />
-                  </div>
-                  <div className={styles.beatAside}>
-                    <p className={styles.beatEyebrow}>Session lengths</p>
-                    <h3 className={styles.beatAsideHeading}>Pick your run</h3>
-                    <p className={styles.beatBody}>
-                      Solo runs for 35 minutes, Duo for 40 minutes, and Double Run for 80 minutes.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className={styles.storyBeatBand}>
-                <div className={`${styles.container} ${styles.storyBeatLayout}`}>
-                  <div ref={beat4Ref} className={styles.storyBeatInner}>
-                    <div className={styles.beatEyebrow}>04 &bull; Entry Pass</div>
-                    <ScrollFloat
-                      as="h2"
-                      containerClassName={styles.beatHeading}
-                      scrollStart="top 84%"
-                      scrollEnd="bottom 14%"
-                      animationDuration={0.35}
-                      stagger={0.008}
-                    >
-                      your ticket awaits below
-                    </ScrollFloat>
-                    <BlurText
-                      text="Scroll below to check timings and view your official SamVITya pass."
-                      delay={10}
-                      animateBy="words"
-                      direction="bottom"
-                      stepDuration={0.14}
-                      threshold={0.1}
-                      animationFrom={{ opacity: 0.15, y: 10 }}
-                      className={styles.beatBody}
-                    />
-                  </div>
-                  <div className={styles.beatAside}>
-                    <p className={styles.beatEyebrow}>Before you arrive</p>
-                    <h3 className={styles.beatAsideHeading}>Get your pass ready</h3>
-                    <p className={styles.beatBody}>
-                      Sign in with Google to view, download, or print your official SamVITya session pass.
-                    </p>
-                  </div>
-                </div>
-              </div>
+              ))}
             </section>
 
             {/* Scene 3: End of 1st Half Scrolling — TV Mode Reappears & Closing Panel */}
