@@ -462,18 +462,25 @@
 }
 
 .storyBeatBand {
-  min-height: 205svh;
+  min-height: 115svh;
   display: flex;
   align-items: center;
   padding: clamp(5rem, 10vh, 7.5rem) 0;
   contain: layout style;
   background: linear-gradient(
     90deg,
-    rgba(5, 8, 15, 0.72) 0%,
-    rgba(5, 8, 15, 0.24) 50%,
-    rgba(5, 8, 15, 0) 84%
+    rgba(5, 8, 15, 0.72),
+    rgba(5, 8, 15, 0.24) 54%,
+    rgba(5, 8, 15, 0.67)
   );
   scroll-margin-top: 86px;
+}
+
+.storyBeatLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  column-gap: clamp(2rem, 6vw, 6rem);
+  row-gap: clamp(3.5rem, 15svh, 9rem);
 }
 
 .storyBeatInner {
@@ -496,7 +503,7 @@
 
 .beatHeading {
   font-family: var(--font-pricedown);
-  font-size: clamp(2.15rem, 5.5vw, 4.65rem);
+  font-size: clamp(2.3rem, 5.85vw, 4.95rem);
   font-weight: 400;
   line-height: 0.96;
   letter-spacing: 0.01em;
@@ -515,6 +522,27 @@
   max-width: 44ch;
   margin: 0;
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92);
+}
+
+.beatAside {
+  grid-column: 2;
+  grid-row: 2;
+  text-align: right;
+}
+
+.beatAsideHeading {
+  font-family: var(--font-pricedown);
+  font-size: clamp(2.125rem, 4.15vw, 3.85rem);
+  font-weight: 400;
+  line-height: 1;
+  color: #ffba9c;
+  margin: 0 0 0.75rem;
+  text-shadow: 0 3px 0 rgba(5, 8, 15, 0.9), 0 8px 24px rgba(0, 0, 0, 0.85);
+}
+
+.beatAside .beatBody {
+  max-width: 32ch;
+  margin-left: auto;
 }
 
 /* Closing Section of 1st Half: TV Reappears & Vice Closing Elements Emerge Below It */
@@ -1234,12 +1262,21 @@
   }
 
   .storyBeatBand {
-    min-height: 118svh;
+    min-height: 100svh;
     padding: clamp(5rem, 9vh, 6.5rem) 0 clamp(4rem, 8vh, 5.5rem);
   }
 }
 
 @media (max-width: 768px) {
+  .storyBeatLayout {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2rem;
+  }
+
+  .beatAside {
+    grid-column: 1;
+  }
+
   .factRow {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.45rem;

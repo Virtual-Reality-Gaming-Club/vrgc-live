@@ -1010,7 +1010,7 @@ export default function GTA6EventPage() {
               aria-label="Trailer I Scroll Story"
             >
               <div className={styles.storyBeatBand}>
-                <div className={styles.container}>
+                <div className={`${styles.container} ${styles.storyBeatLayout}`}>
                   <div ref={beat1Ref} className={styles.storyBeatInner}>
                     <div className={styles.beatEyebrow}>01 &bull; SamVITya 2026</div>
                     <ScrollFloat
@@ -1034,11 +1034,18 @@ export default function GTA6EventPage() {
                       className={styles.beatBody}
                     />
                   </div>
+                  <div className={styles.beatAside}>
+                    <p className={styles.beatEyebrow}>Event dates</p>
+                    <h3 className={styles.beatAsideHeading}>4–6 December</h3>
+                    <p className={styles.beatBody}>
+                      Three days of GTA VI sessions at SamVITya 2026, hosted by VRGC.
+                    </p>
+                  </div>
                 </div>
               </div>
 
               <div className={styles.storyBeatBand}>
-                <div className={styles.container}>
+                <div className={`${styles.container} ${styles.storyBeatLayout}`}>
                   <div ref={beat2Ref} className={styles.storyBeatInner}>
                     <div className={styles.beatEyebrow}>02 &bull; Leonida</div>
                     <ScrollFloat
@@ -1062,11 +1069,18 @@ export default function GTA6EventPage() {
                       className={styles.beatBody}
                     />
                   </div>
+                  <div className={styles.beatAside}>
+                    <p className={styles.beatEyebrow}>Where to play</p>
+                    <h3 className={styles.beatAsideHeading}>Gaming Lab LC-005</h3>
+                    <p className={styles.beatBody}>
+                      Head to the VIT Bhopal gaming lab for your timed console session.
+                    </p>
+                  </div>
                 </div>
               </div>
 
               <div className={styles.storyBeatBand}>
-                <div className={styles.container}>
+                <div className={`${styles.container} ${styles.storyBeatLayout}`}>
                   <div ref={beat3Ref} className={styles.storyBeatInner}>
                     <div className={styles.beatEyebrow}>03 &bull; Gaming Lab LC-005</div>
                     <ScrollFloat
@@ -1090,11 +1104,18 @@ export default function GTA6EventPage() {
                       className={styles.beatBody}
                     />
                   </div>
+                  <div className={styles.beatAside}>
+                    <p className={styles.beatEyebrow}>Session lengths</p>
+                    <h3 className={styles.beatAsideHeading}>Pick your run</h3>
+                    <p className={styles.beatBody}>
+                      Solo runs for 35 minutes, Duo for 40 minutes, and Double Run for 80 minutes.
+                    </p>
+                  </div>
                 </div>
               </div>
 
               <div className={styles.storyBeatBand}>
-                <div className={styles.container}>
+                <div className={`${styles.container} ${styles.storyBeatLayout}`}>
                   <div ref={beat4Ref} className={styles.storyBeatInner}>
                     <div className={styles.beatEyebrow}>04 &bull; Entry Pass</div>
                     <ScrollFloat
@@ -1117,6 +1138,13 @@ export default function GTA6EventPage() {
                       animationFrom={{ opacity: 0.15, y: 10 }}
                       className={styles.beatBody}
                     />
+                  </div>
+                  <div className={styles.beatAside}>
+                    <p className={styles.beatEyebrow}>Before you arrive</p>
+                    <h3 className={styles.beatAsideHeading}>Get your pass ready</h3>
+                    <p className={styles.beatBody}>
+                      Sign in with Google to view, download, or print your official SamVITya session pass.
+                    </p>
                   </div>
                 </div>
               </div>
