@@ -1,11 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Head from 'next/head';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
 import { motion } from 'motion/react';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { BlurText, Gta6SmartTicket, ScrollFloat, ScrollVelocity } from '@/components';
+import { BlurText } from '@/components/BlurText';
+import { ScrollFloat } from '@/components/ScrollFloat';
+import { ScrollVelocity } from '@/components/ScrollVelocity';
+
+const Gta6SmartTicket = dynamic(
+  () => import('@/components/Gta6SmartTicket').then((m) => m.Gta6SmartTicket),
+  { ssr: false }
+);
 import { formAuth } from '@/utils/firebase/client';
 import { GTA6_CAMPAIGN_CONFIG } from '@/config/gta6Campaign';
 import { useGta6Audio } from '@/context/Gta6AudioContext';
@@ -1009,6 +1017,14 @@ export default function GTA6EventPage() {
                         >
                           {heroCtaText}
                         </button>
+                        <a
+                          href={GTA6_CAMPAIGN_CONFIG.registrationFormUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={styles.ctaGhost}
+                        >
+                          Register Now &rarr;
+                        </a>
                       </div>
                     </div>
                   </div>
@@ -1441,6 +1457,15 @@ export default function GTA6EventPage() {
                   <span className={styles.floatingUnitLabel}>SEC</span>
                 </div>
               </div>
+
+              <a
+                href={GTA6_CAMPAIGN_CONFIG.registrationFormUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.floatingRegisterBtn}
+              >
+                Register Now
+              </a>
 
               <button
                 type="button"

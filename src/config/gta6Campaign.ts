@@ -27,4 +27,9 @@ export const GTA6_CAMPAIGN_CONFIG = {
   audioPlaylistTrackCount: 14,
   audioTrackLabel: 'SamVITya × GTA VI Playlist',
   eventTracks: [] as string[],
+
+  /**
+   * Google Form registration redirect for GTA VI event passes.
+   */
+  registrationFormUrl: 'https://forms.gle/tgfzrw9JMdk5XfNa9',
 } as const;

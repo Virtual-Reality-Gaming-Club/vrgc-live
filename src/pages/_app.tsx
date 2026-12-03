@@ -10,7 +10,9 @@ import '@/styles/fixture-generator.css';
 import '@/styles/gta6.css';
 import '@/styles/code-heist.css';
 import '@/styles/ticket.css';
-import { Header, Footer, PageTransitionLoader } from '@/components';
+import { Header } from '@/components/Header';
+import { Footer } from '@/components/Footer';
+import { PageTransitionLoader } from '@/components/PageTransitionLoader';
 import { Gta6AudioProvider } from '@/context/Gta6AudioContext';
 
 export default function App({ Component, pageProps }: AppProps) {

@@ -1,9 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { BlurText, Gta6MemberTicket } from '@/components';
+import { BlurText } from '@/components/BlurText';
+
+const Gta6MemberTicket = dynamic(
+  () => import('@/components/Gta6MemberTicket').then((m) => m.Gta6MemberTicket),
+  { ssr: false }
+);
 import { useGta6Audio } from '@/context/Gta6AudioContext';
 import { useMemberPassReveal } from '@/hooks/useMemberPassReveal';
 import { formAuth } from '@/utils/firebase/client';
