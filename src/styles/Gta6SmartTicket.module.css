@@ -379,10 +379,11 @@
 
 .checkInTime {
   font-family: var(--font-gta-ui, 'GTA Round', sans-serif);
-  font-size: 0.64rem;
+  font-size: 0.56rem;
   font-weight: 800;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   color: #080912;
+  white-space: nowrap;
 }
 
 .checkInPs5Tag {
@@ -391,9 +392,10 @@
   background: #080912;
   color: #ffffff;
   font-family: var(--font-mono, monospace);
-  font-size: 0.54rem;
+  font-size: 0.52rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
 }
 
 /* Front Lower Sunset Telemetry Overlay replacing placeholder date/barcode */
@@ -402,18 +404,18 @@
   left: 0;
   right: 0;
   bottom: 0;
-  top: 58.2%;
+  top: 55.5%;
   z-index: 4;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  gap: 0.38rem;
-  padding: 1.65rem 0.95rem 0.95rem;
+  justify-content: space-between;
+  gap: 0.3rem;
+  padding: 0.85rem 0.95rem 0.95rem;
   background: linear-gradient(
     180deg,
     rgba(235, 118, 152, 0) 0%,
-    #e9768e 8%,
-    #f69268 42%,
+    #e9768e 10%,
+    #f69268 48%,
     #ffb872 100%
   );
   color: #0d0816;
@@ -850,9 +852,9 @@
   }
 
   .frontTelemetryDeck {
-    top: 55%;
-    gap: 0.24rem;
-    padding: 1.15rem 0.72rem 0.72rem;
+    top: 54%;
+    gap: 0.2rem;
+    padding: 0.65rem 0.72rem 0.72rem;
   }
 
   .frontHeaderBand {

@@ -215,6 +215,8 @@ async function renderPassPngs(data: PassPngData): Promise<{ front: string; back:
 
 function extractCheckInTimeOnly(slotTime?: string): string {
   if (!slotTime) return 'Assigned Slot';
+  const rangeMatch = slotTime.match(/\d{1,2}:\d{2}\s*(?:AM|PM)\s*[-–]\s*\d{1,2}:\d{2}\s*(?:AM|PM)/i);
+  if (rangeMatch) return rangeMatch[0].toUpperCase();
   const match = slotTime.match(/\d{1,2}:\d{2}\s*(?:AM|PM)/i);
   return match ? match[0].toUpperCase() : slotTime;
 }
@@ -471,7 +473,14 @@ export const Gta6SmartTicket: React.FC<Gta6SmartTicketProps> = ({
       ctx.textAlign = 'right';
       ctx.font = 'bold 13px sans-serif';
       ctx.fillText(
-        `CHECK-IN • ${ticket.slotNumber ? `SLOT #${ticket.slotNumber}` : 'SAMVITYA'}`,
+        `CHECK-IN • ${
+          ticket.slotNumber
+            ? `SLOT #${ticket.slotNumber
+                .replace(/block\s*\d+\s*[•\-–|]*\s*/gi, '')
+                .replace(/^slot\s*#?/i, '')
+                .trim()}`
+            : 'SAMVITYA'
+        }`,
         fx + fw * 0.96,
         fy + fh * 0.29
       );
@@ -516,7 +525,7 @@ export const Gta6SmartTicket: React.FC<Gta6SmartTicketProps> = ({
       ctx.fillText('SLOT & TIMING', fx + 48, fy + fh * 0.838);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 18px sans-serif';
-      ctx.fillText(slotSchedule.slice(0, 38), fx + 48, fy + fh * 0.86);
+      ctx.fillText(slotSchedule, fx + 48, fy + fh * 0.86, fw - 96);
 
       if (ticket.partnerName || ticket.partnerRegNumber) {
         ctx.fillStyle = '#0d0816';
@@ -608,7 +617,10 @@ export const Gta6SmartTicket: React.FC<Gta6SmartTicketProps> = ({
   };
 
   const slotTag = ticket.slotNumber
-    ? `Slot #${ticket.slotNumber.replace(/^slot\s*#?/i, '')}`
+    ? `Slot #${ticket.slotNumber
+        .replace(/block\s*\d+\s*[•\-–|]*\s*/gi, '')
+        .replace(/^slot\s*#?/i, '')
+        .trim()}`
     : 'SamVITya 26';
 
   const renderFrontContent = (qrImgSrc: string, interactiveOverlays: boolean) => (

@@ -209,10 +209,12 @@ export async function checkUserPassStatus(userEmail: string): Promise<PassStatus
   }
 
   try {
-    // 1. Check if a pass has already been issued in Firestore
+    // 1. Check if a pass has already been issued in Firestore (primary or partner email)
     const ticketsRef = collection(formDb, GTA6_TICKETS_COLLECTION);
-    const ticketQuery = query(ticketsRef, where('userEmail', '==', cleanEmail));
-    const ticketSnap = await getDocs(ticketQuery);
+    let ticketSnap = await getDocs(query(ticketsRef, where('userEmail', '==', cleanEmail)));
+    if (ticketSnap.empty) {
+      ticketSnap = await getDocs(query(ticketsRef, where('partnerEmail', '==', cleanEmail)));
+    }
 
     if (!ticketSnap.empty) {
       const docSnap = ticketSnap.docs[0];
@@ -257,10 +259,22 @@ export async function checkUserPassStatus(userEmail: string): Promise<PassStatus
       return { status: 'issued', ticket };
     }
 
-    // 2. Check if the user has a verified passholder entry in Firestore
+    // 2. Check if the user has a verified passholder entry in Firestore (primary or partner email, or extracted VIT regNo)
     const buyersRef = collection(formDb, SAMVITYA_BUYERS_COLLECTION);
-    const buyerQuery = query(buyersRef, where('email', '==', cleanEmail));
-    const buyerSnap = await getDocs(buyerQuery);
+    let buyerSnap = await getDocs(query(buyersRef, where('email', '==', cleanEmail)));
+    if (buyerSnap.empty) {
+      buyerSnap = await getDocs(query(buyersRef, where('partnerEmail', '==', cleanEmail)));
+    }
+    if (buyerSnap.empty) {
+      const regMatch = cleanEmail.match(/(\d{2}[a-z]{3}\d{4,5})@/i);
+      if (regMatch) {
+        const extractedReg = regMatch[1].toUpperCase();
+        buyerSnap = await getDocs(query(buyersRef, where('regNumber', '==', extractedReg)));
+        if (buyerSnap.empty) {
+          buyerSnap = await getDocs(query(buyersRef, where('partnerRegNumber', '==', extractedReg)));
+        }
+      }
+    }
 
     if (!buyerSnap.empty) {
       const docData = buyerSnap.docs[0].data() as Record<string, unknown>;

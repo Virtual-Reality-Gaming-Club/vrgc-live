@@ -58,8 +58,11 @@ export function normalizePs5Station(raw?: string): string {
 export function formatSlotSchedule(ticket: GeneratedGtaTicket): string {
   const parts: string[] = [];
   if (ticket.slotNumber) {
-    const cleanNum = ticket.slotNumber.replace(/^slot\s*#?/i, '').trim();
-    parts.push(`Slot #${cleanNum}`);
+    const cleanNum = ticket.slotNumber
+      .replace(/block\s*\d+\s*[•\-–|]*\s*/gi, '')
+      .replace(/^slot\s*#?/i, '')
+      .trim();
+    if (cleanNum) parts.push(`Slot #${cleanNum}`);
   }
   if (ticket.slotDate) {
     parts.push(ticket.slotDate);

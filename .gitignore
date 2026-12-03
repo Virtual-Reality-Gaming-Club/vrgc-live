@@ -36,6 +36,7 @@ yarn-error.log*
 scratch/
 *.local.js
 *.local.ts
+src/pages/events/gta6/local-preview.tsx
 
 
 # vercel
